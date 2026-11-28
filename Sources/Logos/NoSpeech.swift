@@ -120,8 +120,8 @@ enum NoSpeech {
         // Punctuation alone, such as the "…" that ends the hint, holds nothing
         // you said at any level, so it needs no level check.
         if words(speech).isEmpty
-            || isEcho(speech, hint: hint)
-            && (isQuiet(peakDB, silenceThresholdDB: silenceThresholdDB) || isBorderline(response.noSpeechProb)) {
+            || (isEcho(speech, hint: hint)
+                && (isQuiet(peakDB, silenceThresholdDB: silenceThresholdDB) || isBorderline(response.noSpeechProb))) {
             return Transcript(text: "", dropped: Dropped(text: original, reason: .echo))
         }
         return Transcript(text: speech, dropped: speech == original ? nil : Dropped(text: original, reason: .noSpeech))

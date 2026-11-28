@@ -8,7 +8,7 @@ enum Transcriber {
     /// `peakDB` is the recording's loudest 50 ms, which NoSpeech uses to tell an
     /// API model's echo of its `prompt` from a word you said.
     static func transcribe(_ audio: URL, config: Config, vocabulary entries: [Vocabulary.Entry],
-                           peakDB: Double? = nil) async throws -> NoSpeech.Transcript {
+                           peakDB: Double?) async throws -> NoSpeech.Transcript {
         let vocabulary = entries.map(\.term)
         let settings = config.transcription
         if let apple = AppleModel(settings.model) {

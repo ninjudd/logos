@@ -142,13 +142,18 @@ final class OverlayController {
     private static let resultChrome: CGFloat = 10 + resultIconSize
 
     let model = OverlayModel()
-    private let panel: NSPanel
+    private var panel: NSPanel
     private var messageToken = 0
 
     init() {
-        panel = NSPanel(contentRect: NSRect(origin: .zero, size: Self.pillSize),
-                        styleMask: [.borderless, .nonactivatingPanel],
-                        backing: .buffered, defer: false)
+        panel = Self.makePanel(model: model)
+    }
+
+    private static func makePanel(model: OverlayModel) -> NSPanel {
+        let panel = NSPanel(contentRect: NSRect(origin: .zero, size: Self.pillSize),
+                            styleMask: [.borderless, .nonactivatingPanel],
+                            backing: .buffered, defer: false)
+        panel.isReleasedWhenClosed = false
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = false
@@ -157,6 +162,17 @@ final class OverlayController {
         panel.becomesKeyOnlyIfNeeded = true
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         panel.contentView = ClickThroughHostingView(rootView: OverlayView(model: model))
+        return panel
+    }
+
+    /// Replaces the hidden panel with a new one before showing it. A long-lived
+    /// panel can drop out of Spaces it should join, such as a full-screen app's,
+    /// and then orders front on a Space you aren't looking at. A new panel joins
+    /// every Space, so the overlay shows wherever you are.
+    private func renewPanel() {
+        guard !panel.isVisible else { return }
+        panel.close()
+        panel = Self.makePanel(model: model)
     }
 
     /// A message or result card is up, which other updates shouldn't replace.
@@ -173,6 +189,10 @@ final class OverlayController {
         return false
     }
 
+    /// The window the overlay shows in now. Tests use it to check that showing
+    /// after a hide brings up a new one.
+    var window: NSWindow { panel }
+
     func show(_ phase: OverlayModel.Phase) {
         messageToken += 1
         if phase == .recording && !(panel.isVisible && model.phase == .recording) {
@@ -182,6 +202,7 @@ final class OverlayController {
         model.phase = phase
         panel.ignoresMouseEvents = true
         if !panel.isVisible || wasResult {
+            renewPanel()
             panel.setContentSize(Self.pillSize)
             position()
             panel.orderFrontRegardless()
@@ -196,6 +217,7 @@ final class OverlayController {
         model.copy = copy
         model.close = { [weak self] in self?.hide() }
         model.phase = .result(text)
+        renewPanel()
         panel.setContentSize(NSSize(width: Self.resultWidth,
                                     height: model.resultTextHeight + Self.resultChrome + 2 * Self.resultPadding))
         position()

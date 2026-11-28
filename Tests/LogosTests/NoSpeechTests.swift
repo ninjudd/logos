@@ -11,7 +11,8 @@ import Testing
 enum GroqFixtures {
     /// The prompt for `turboNoiseLastWord`.
     static let fourWordHint = "Vocabulary: alpha, bravo, charlie, Zanzibar."
-    /// The prompt for the `ellipsis` fixtures, as `Vocabulary.transcriptionHint` writes it.
+    /// The prompt for `turboNoiseEllipsis`: a list that ends with "…" alone,
+    /// without the "Nothing." that `Vocabulary.transcriptionHint` puts before it.
     static let ellipsisHint = "Vocabulary: alpha, bravo, charlie, Zanzibar. …"
     /// The prompt for every other fixture.
     static let threeWordHint = "Vocabulary: alpha, bravo, Zanzibar."
@@ -30,15 +31,16 @@ enum GroqFixtures {
     {"task":"transcribe","language":"English","duration":1.576500096,"text":" ...","segments":[{"id":0,"seek":0,"start":0,"end":1.5799999,"text":" ...","tokens":[50365,1097,50444],"temperature":0,"avg_logprob":-1.1211218,"compression_ratio":0.33333334,"no_speech_prob":0}]}
     """#
 
+    /// whisper-large-v3, `say` speaking the hint's last word at a -13 dBFS peak,
+    /// with `placeholderHint`: the word, with a no_speech_prob of 0.01.
+    static let largeWordPlaceholder = #"""
+    {"task":"transcribe","language":"English","duration":0.936500032,"text":" Zanzibar.","segments":[{"id":0,"seek":0,"start":0,"end":1,"text":" Zanzibar.","tokens":[50365,1176,3910,897,289,13,50415],"temperature":0,"avg_logprob":-0.35627046,"compression_ratio":0.5555556,"no_speech_prob":0.010139465}]}
+    """#
+
     /// whisper-large-v3-turbo, `say` speaking "Hmm." at a -22 dBFS peak, with
     /// `placeholderHint`: the placeholder.
     static let turboHmmPlaceholder = #"""
     {"task":"transcribe","language":"English","duration":1.668875008,"text":" …","segments":[{"id":0,"seek":0,"start":0,"end":1.68,"text":" …","tokens":[50365,5799,50449],"temperature":0,"avg_logprob":-0.6926138,"compression_ratio":0.33333334,"no_speech_prob":0}]}
-    """#
-
-    /// whisper-large-v3-turbo, `say` speaking the hint's last word, with `ellipsisHint`.
-    static let turboWordEllipsis = #"""
-    {"task":"transcribe","language":"English","duration":0.936500032,"text":" Zanzibar.","segments":[{"id":0,"seek":0,"start":0,"end":1,"text":" Zanzibar.","tokens":[50365,1176,3910,897,289,13,50415],"temperature":0,"avg_logprob":-0.3576032,"compression_ratio":0.5555556,"no_speech_prob":0}]}
     """#
 
     /// whisper-large-v3-turbo, the noise clip: the hint's last word, and a
@@ -198,13 +200,6 @@ enum GroqFixtures {
         #expect(NoSpeech.filter(response, hint: hint, peakDB: -15, silenceThresholdDB: threshold).text == "Nothing.")
     }
 
-    // Catches the ellipsis ending keeping the hint's last word from being
-    // transcribed when it is said.
-    @Test func keepsASpokenWordAfterTheEllipsis() throws {
-        let transcript = try filter(GroqFixtures.turboWordEllipsis, hint: GroqFixtures.ellipsisHint, peakDB: -12.8)
-        #expect(transcript == NoSpeech.Transcript(text: "Zanzibar."))
-    }
-
     // Catches a stock phrase that Whisper scored as borderline no speech being
     // pasted because the noise was loud.
     @Test func dropsALoudEchoThatWhisperDoubts() throws {
@@ -215,6 +210,13 @@ enum GroqFixtures {
     // speaking level.
     @Test func keepsASpokenDictionaryWord() throws {
         let transcript = try filter(GroqFixtures.turboWord, peakDB: -12.8)
+        #expect(transcript == NoSpeech.Transcript(text: "Zanzibar."))
+    }
+
+    // Catches the borderline no-speech score swallowing a spoken dictionary
+    // word on a model that reports a score. The turbo model always reports 0.
+    @Test func keepsASpokenDictionaryWordThatWhisperScores() throws {
+        let transcript = try filter(GroqFixtures.largeWordPlaceholder, hint: GroqFixtures.placeholderHint, peakDB: -12.8)
         #expect(transcript == NoSpeech.Transcript(text: "Zanzibar."))
     }
 

@@ -361,7 +361,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     /// Another key or a click came while the hotkey was held. That cancels a
     /// hold, so the hotkey's own shortcuts keep working, but not a hands-free
-    /// recording, which only the X, Esc, or the next tap ends.
+    /// recording, which only the stop button, the X, Esc, or the next tap ends.
     private func hotkeyInterrupted() {
         if gesture.cancelsOnInterruption { cancelRecording() }
     }

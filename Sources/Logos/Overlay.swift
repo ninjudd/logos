@@ -158,7 +158,7 @@ private final class ClickThroughHostingView<Content: View>: NSHostingView<Conten
 
 /// A small pill near the bottom of the screen that never takes focus. It ignores
 /// the mouse, except while it shows a result card to copy from or a hands-free
-/// recording pill with an X to cancel it.
+/// recording pill with a stop button to end it and an X to cancel it.
 final class OverlayController {
     static let resultFontSize: CGFloat = 13
     static let resultPadding: CGFloat = 14

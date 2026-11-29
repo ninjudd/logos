@@ -466,8 +466,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func openSettings() { settings.show() }
 
-    /// Logos shows no menu bar, but text fields take ⌘C, ⌘V, ⌘A, and ⌘Z only
-    /// from menu items, so the Settings window needs an Edit menu to exist.
+    /// Logos shows this menu bar only while Settings is open. Text fields take
+    /// ⌘C, ⌘V, ⌘A, and ⌘Z only from menu items, so it needs an Edit menu.
     private static func mainMenu() -> NSMenu {
         let main = NSMenu()
         let app = NSMenu()

@@ -267,16 +267,26 @@ private struct MicrophonePicker: View {
                 Text("System default input").tag(AudioInput.systemDefault)
                 Divider()
                 ForEach(devices.filter { !$0.isBuiltIn }, id: \.uid) { device in
-                    Text(device.name).tag(device.uid)
+                    Text(device.isBluetooth ? "\(device.name) (Bluetooth; lags)" : device.name).tag(device.uid)
                 }
                 if isDisconnected {
                     Text("Not connected; using the built-in microphone").tag(selection)
                 }
             }
+            if usesBluetooth {
+                Label(AudioInput.bluetoothWarning, systemImage: "exclamationmark.triangle.fill")
+                    .font(.caption).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+            }
             Text("Logos keeps using this microphone when macOS switches its default input, such as when you plug in an audio interface.")
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
         .onAppear { devices = AudioInput.devices() }
+    }
+
+    /// Whether this choice records from a Bluetooth microphone, such as when
+    /// "System default input" is chosen and macOS's default input is AirPods.
+    private var usesBluetooth: Bool {
+        AudioInput.recordingDevice(for: selection, among: devices)?.isBluetooth ?? false
     }
 
     private var isDisconnected: Bool {

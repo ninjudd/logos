@@ -11,6 +11,13 @@ import Testing
         #expect(AudioInput.resolve(AudioInput.builtIn, among: [volt, mac]) == mac)
     }
 
+    // Catches connecting AirPods, which makes them macOS's default input,
+    // switching Logos to their laggy microphone.
+    @Test func builtInIgnoresBluetoothMicrophones() {
+        let airPods = AudioInput.Device(id: 3, uid: "AA-BB-CC-DD-EE-FF:input", name: "AirPods Pro", isBuiltIn: false, isBluetooth: true)
+        #expect(AudioInput.resolve(AudioInput.builtIn, among: [airPods, mac]) == mac)
+    }
+
     @Test func chosenDeviceIsUsedWhenConnected() {
         #expect(AudioInput.resolve(volt.uid, among: [mac, volt]) == volt)
     }

@@ -1,14 +1,19 @@
 import AVFoundation
+import AudioToolbox
 
 /// Records the microphone to a temporary mono WAV file and measures its spectrum
 /// as it goes. It's started, stopped, and discarded on the app's audio queue and
 /// read from the main thread; the state both touch is behind `lock`.
 final class Recorder: @unchecked Sendable {
     let url: URL
-    private var engine: AVAudioEngine?
+    /// The input unit, set while recording. Core Audio's thread reads it in
+    /// `render`, which runs only between the unit's start and its stop.
+    private var unit: AudioUnit?
     private let file: AVAudioFile
     private let monoFormat: AVAudioFormat
     private let analyzer: Spectrum
+    /// Writes audio to the file off Core Audio's thread.
+    private let writes = DispatchQueue(label: "com.ninjudd.logos.recorder")
     private let lock = NSLock()
     private var bands = [Double](repeating: 0, count: Spectrum.bandCount)
     private var closed = false
@@ -26,37 +31,67 @@ final class Recorder: @unchecked Sendable {
         analyzer = Spectrum(sampleRate: sampleRate)
     }
 
-    /// Starts recording from the microphone `inputDevice` names. If that device
-    /// can't be selected, it records from macOS's default input instead of not at all.
+    /// Starts recording from the microphone `inputDevice` names, at that
+    /// microphone's own sample rate. Only that microphone is opened.
     static func start(inputDevice: String) throws -> Recorder {
-        let engine = AVAudioEngine()
-        if let device = AudioInput.resolve(inputDevice, among: AudioInput.devices()) {
-            do {
-                try AudioInput.select(device, for: engine)
-            } catch {
-                NSLog("Logos: %@; recording from the default input", error.localizedDescription)
-            }
-        }
-        let input = engine.inputNode
-        let format = input.outputFormat(forBus: 0)
-        guard format.sampleRate > 0, format.channelCount > 0 else {
+        guard let device = AudioInput.recordingDevice(for: inputDevice, among: AudioInput.devices()) else {
             throw LogosError("No microphone available. Check microphone access.")
         }
-        let recorder = try Recorder(sampleRate: format.sampleRate)
-        // Deprecated in macOS 27 in favor of a throwing variant that macOS 26 lacks.
-        input.installTap(onBus: 0, bufferSize: 1024, format: format) { [weak recorder] buffer, _ in
-            recorder?.append(buffer)
-        }
-        engine.prepare()
+        if device.isBluetooth { NSLog("Logos: recording from %@, a Bluetooth microphone", device.name) }
+        let unit = try AudioInput.openUnit(for: device)
+        let recorder: Recorder
         do {
-            try engine.start()
+            var hardware = AudioStreamBasicDescription()
+            var size = UInt32(MemoryLayout<AudioStreamBasicDescription>.size)
+            try AudioInput.check(AudioUnitGetProperty(unit, kAudioUnitProperty_StreamFormat, kAudioUnitScope_Input,
+                                                      AudioInput.inputBus, &hardware, &size),
+                                 "read \(device.name)'s format")
+            guard hardware.mSampleRate > 0, hardware.mChannelsPerFrame > 0 else {
+                throw LogosError("No microphone available. Check microphone access.")
+            }
+            recorder = try Recorder(sampleRate: hardware.mSampleRate)
         } catch {
-            input.removeTap(onBus: 0)
+            AudioComponentInstanceDispose(unit)
+            throw error
+        }
+        do {
+            try recorder.run(unit)
+        } catch {
             recorder.discard()
             throw LogosError("Couldn't start recording: \(error.localizedDescription)")
         }
-        recorder.engine = engine
         return recorder
+    }
+
+    /// Hands `unit` to the recorder, which records the first channel of its
+    /// microphone and disposes of it when it stops.
+    private func run(_ unit: AudioUnit) throws {
+        self.unit = unit
+        // Retained until `stop`, so Core Audio never calls back into a freed recorder.
+        let context = Unmanaged.passRetained(self).toOpaque()
+        var client = monoFormat.streamDescription.pointee
+        try AudioInput.check(AudioUnitSetProperty(unit, kAudioUnitProperty_StreamFormat, kAudioUnitScope_Output, AudioInput.inputBus,
+                                                  &client, UInt32(MemoryLayout<AudioStreamBasicDescription>.size)),
+                             "set the recording format")
+        var callback = AURenderCallbackStruct(inputProc: { refCon, flags, time, bus, frames, _ in
+            Unmanaged<Recorder>.fromOpaque(refCon).takeUnretainedValue().render(flags, time, bus, frames)
+        }, inputProcRefCon: context)
+        try AudioInput.check(AudioUnitSetProperty(unit, kAudioOutputUnitProperty_SetInputCallback, kAudioUnitScope_Global, 0,
+                                                  &callback, UInt32(MemoryLayout<AURenderCallbackStruct>.size)),
+                             "set up recording")
+        try AudioInput.check(AudioUnitInitialize(unit), "set up recording")
+        try AudioInput.check(AudioOutputUnitStart(unit), "start the microphone")
+    }
+
+    /// Pulls a slice of audio from the microphone, on Core Audio's thread.
+    private func render(_ flags: UnsafeMutablePointer<AudioUnitRenderActionFlags>, _ time: UnsafePointer<AudioTimeStamp>,
+                        _ bus: UInt32, _ frames: UInt32) -> OSStatus {
+        guard let unit, let buffer = AVAudioPCMBuffer(pcmFormat: monoFormat, frameCapacity: frames) else { return noErr }
+        buffer.frameLength = frames
+        let status = AudioUnitRender(unit, flags, time, bus, frames, buffer.mutableAudioBufferList)
+        guard status == noErr else { return status }
+        writes.async { self.append(buffer) }
+        return noErr
     }
 
     /// Writes the first channel of a buffer to the file and updates the spectrum.
@@ -81,9 +116,15 @@ final class Recorder: @unchecked Sendable {
 
     /// Stops recording and finishes the file so it can be read.
     func stop() {
-        engine?.inputNode.removeTap(onBus: 0)
-        engine?.stop()
-        engine = nil
+        if let unit {
+            AudioOutputUnitStop(unit)
+            AudioUnitUninitialize(unit)
+            AudioComponentInstanceDispose(unit)
+            self.unit = nil
+            // Balances the retain `run` took for Core Audio's callback.
+            Unmanaged.passUnretained(self).release()
+        }
+        writes.sync {}
         lock.withLock {
             if !closed {
                 closed = true

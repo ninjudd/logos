@@ -142,7 +142,8 @@ private final class ClickThroughHostingView<Content: View>: NSHostingView<Conten
 }
 
 /// A small pill near the bottom of the screen that never takes focus. It ignores
-/// the mouse, except while it shows a result card to copy from.
+/// the mouse, except while it shows a result card to copy from or a hands-free
+/// recording pill with an X to cancel it.
 final class OverlayController {
     static let resultFontSize: CGFloat = 13
     static let resultPadding: CGFloat = 14
@@ -211,8 +212,29 @@ final class OverlayController {
     var cancelRecording: (() -> Void)? {
         didSet {
             model.cancelRecording = cancelRecording
-            if model.phase == .recording { panel.ignoresMouseEvents = cancelRecording == nil }
+            if model.phase == .recording { fitPillToClicks() }
         }
+    }
+
+    /// A window that takes clicks takes them across its whole frame, its clear
+    /// parts too, so while the pill takes clicks for its X the panel shrinks to
+    /// the pill, and clicks beside it still reach the app behind.
+    private func fitPillToClicks() {
+        let takesClicks = model.phase == .recording && cancelRecording != nil
+        panel.ignoresMouseEvents = !takesClicks
+        let size = takesClicks ? Self.evenPoints(NSHostingView(rootView: OverlayView(model: model)).fittingSize)
+                               : Self.pillSize
+        let frame = panel.frame
+        guard frame.size != size else { return }
+        panel.setFrame(NSRect(x: frame.midX - size.width / 2, y: frame.midY - size.height / 2,
+                              width: size.width, height: size.height), display: true)
+    }
+
+    /// Rounds a size up to even whole points. AppKit puts a window's origin on
+    /// a whole point, so an odd size would shift the pill by half a point each
+    /// time it shrinks or grows back around its center.
+    static func evenPoints(_ size: NSSize) -> NSSize {
+        NSSize(width: 2 * ceil(size.width / 2), height: 2 * ceil(size.height / 2))
     }
 
     func show(_ phase: OverlayModel.Phase) {
@@ -228,8 +250,8 @@ final class OverlayController {
             position()
             panel.orderFrontRegardless()
         }
-        // After renewPanel, which makes a panel that ignores the mouse.
-        panel.ignoresMouseEvents = !(phase == .recording && cancelRecording != nil)
+        // After renewPanel, which makes a pill-sized panel that ignores the mouse.
+        fitPillToClicks()
     }
 
     /// Shows text that had nowhere to be pasted, with buttons to copy or close it.

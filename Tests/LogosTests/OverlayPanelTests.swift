@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 import Testing
 @testable import Logos
 
@@ -49,6 +50,32 @@ import Testing
         overlay.cancelRecording = nil
         overlay.show(.recording)
         #expect(overlay.window.ignoresMouseEvents)
+        overlay.hide()
+    }
+
+    // Catches the clear part of the window around the X pill taking clicks meant
+    // for the app behind it, which a window that takes clicks does across its frame.
+    @Test func pillWithItsXTakesClicksOnlyOnThePill() {
+        let overlay = OverlayController()
+        overlay.show(.recording)
+        let wide = overlay.window.frame
+        overlay.cancelRecording = {}
+        let pill = overlay.window.frame
+        let fitting = NSHostingView(rootView: OverlayView(model: overlay.model)).fittingSize
+        #expect(pill.width >= fitting.width && pill.width < fitting.width + 2)
+        #expect(pill.height >= fitting.height && pill.height < fitting.height + 2)
+        #expect(pill.width < wide.width / 2 && pill.height < wide.height)
+        // The pill stays where it was, however often it shrinks and grows back.
+        #expect(pill.midX == wide.midX && pill.midY == wide.midY)
+        overlay.show(.processing("Transcribing…"))
+        #expect(overlay.window.frame == wide)
+        overlay.show(.recording)
+        #expect(overlay.window.frame == pill)
+        overlay.hide()
+        overlay.show(.recording)
+        #expect(overlay.window.frame.size == pill.size)
+        overlay.cancelRecording = nil
+        #expect(overlay.window.frame.size == wide.size)
         overlay.hide()
     }
 

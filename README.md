@@ -256,7 +256,7 @@ Name the file after your tool, such as `projector.json`, and write it atomically
 
 - **`logos transcribe <file>`** runs an audio file through transcription and cleanup and prints the result. Add `--no-cleanup` to stop after transcription, and `--app <name>` to fill in `{{app}}`. Set `LOGOS_CONFIG_DIR` to use a config folder other than `~/.config/logos`.
 - **`logos update`** builds and installs the newest release. `--check` only reports whether one is out.
-- **`logos version`** prints the installed version.
+- **`logos version`** prints the installed version, or the branch it was built from when it isn't a release, such as `logos main`. The menu bar icon names it the same way.
 
 Set `LOGOS_OFFLINE` to any value to stop the daily check for a new release. With it set, the waveform menu shows no **Update to** item, and `logos transcribe` never warns that a newer release is out. It doesn't affect `logos update` or **Check for Updates…**, which always ask GitHub for the newest release. Turning off `checkForUpdates` stops the same checks, in both the app and the `logos` command, with no environment variable.
 
@@ -274,7 +274,7 @@ Clone this repository and run the tests with `swift test`. `./scripts/build.sh` 
 
 ## Release
 
-The version lives in one place: `CFBundleShortVersionString` in `Resources/Info.plist`. A release is a tag, `vX.Y.Z`, with no built files, because each Mac builds the source itself.
+The version lives in one place: `CFBundleShortVersionString` in `Resources/Info.plist`. A release is a tag, `vX.Y.Z`, with no built files, because each Mac builds the source itself. A build from anything else, such as a branch or a checkout with changes, is named by its branch instead of its version: `scripts/build.sh` records it as `LogosBranch` in the built app's `Info.plist`.
 
 1. Run the **Release** workflow from `main` under Actions, choosing patch, minor, or major. It opens a "Release X.Y.Z" pull request that bumps the version.
 2. Merge that pull request. The workflow tags `vX.Y.Z` and publishes a GitHub release with generated notes, and `logos update` installs it everywhere.

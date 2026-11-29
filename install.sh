@@ -67,9 +67,11 @@ else
   src="$work/src"
 fi
 
-"$src/scripts/build.sh"
+LOGOS_BUILD_REF="${ref:-}" "$src/scripts/build.sh"
 built="$src/build/Logos.app"
-version="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$built/Contents/Info.plist")"
+# A build of a branch is named by the branch, not the release it started from.
+version="$(/usr/libexec/PlistBuddy -c 'Print :LogosBranch' "$built/Contents/Info.plist" 2>/dev/null \
+  || /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$built/Contents/Info.plist")"
 
 # Copy the build beside the installed app before quitting it, so a copy that
 # fails, such as on a full disk, leaves the old version running.

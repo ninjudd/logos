@@ -26,6 +26,23 @@ cp "$(swift build -c release --show-bin-path)/Logos" "$app/Contents/MacOS/Logos"
 cp Resources/Info.plist "$app/Contents/Info.plist"
 cp Resources/AppIcon.icns "$app/Contents/Resources/AppIcon.icns"
 
+# A build of anything but a release records the branch it came from, which
+# Logos shows in place of its version. LOGOS_BUILD_REF names it when there's no
+# git checkout, as when install.sh downloads a branch. Otherwise it's the
+# checkout's branch, or its commit when detached, unless the checkout is the
+# release tag with no changes.
+version="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist")"
+branch="${LOGOS_BUILD_REF:-}"
+if [[ -z "$branch" ]] && git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+  if [[ -n "$(git status --porcelain)" ]] \
+    || ! git describe --exact-match --tags --match "v$version" HEAD >/dev/null 2>&1; then
+    branch="$(git symbolic-ref --short -q HEAD || git rev-parse --short HEAD)"
+  fi
+fi
+if [[ -n "$branch" && "$branch" != "v$version" ]]; then
+  /usr/libexec/PlistBuddy -c "Add :LogosBranch string $branch" "$app/Contents/Info.plist"
+fi
+
 local_identity="Logos Local Signing"
 signing_dir="${LOGOS_SIGNING_DIR:-$HOME/Library/Application Support/Logos}"
 keychain="$signing_dir/signing.keychain-db"

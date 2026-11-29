@@ -9,6 +9,16 @@ enum Updater {
         appBundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.0.0"
     }
 
+    /// The branch this copy was built from, such as "main", when it isn't a
+    /// release. scripts/build.sh records it.
+    static var branch: String? {
+        appBundle.object(forInfoDictionaryKey: "LogosBranch") as? String
+    }
+
+    /// What Logos calls this copy: its branch for a build that isn't a release,
+    /// and its version otherwise. Comparisons with releases use `installedVersion`.
+    static var displayVersion: String { branch ?? installedVersion }
+
     /// Logos.app, also when the binary runs through the `logos` symlink, which
     /// makes Bundle.main look for an Info.plist beside the link instead.
     private static var appBundle: Bundle {

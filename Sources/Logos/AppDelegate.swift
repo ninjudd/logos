@@ -119,7 +119,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         case .newer(let tag):
             availableUpdate = tag
             alert.messageText = "Logos \(tag) is available"
-            alert.informativeText = "You have Logos \(Updater.installedVersion). Installing builds the new version on this Mac, then restarts Logos."
+            alert.informativeText = "You have Logos \(Updater.displayVersion). Installing builds the new version on this Mac, then restarts Logos."
             alert.addButton(withTitle: "Install")
             alert.addButton(withTitle: "Later")
         case .upToDate(let latest):
@@ -421,7 +421,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
         let config = ConfigStore.shared.current
-        menu.addItem(NSMenuItem(title: "Logos \(Updater.installedVersion)", action: nil, keyEquivalent: ""))
+        menu.addItem(NSMenuItem(title: "Logos \(Updater.displayVersion)", action: nil, keyEquivalent: ""))
         menu.addItem(NSMenuItem(title: "Hold \(config.hotkey) to dictate", action: nil, keyEquivalent: ""))
         if let updating {
             let log = (try? String(contentsOf: Paths.updateLog, encoding: .utf8)) ?? ""

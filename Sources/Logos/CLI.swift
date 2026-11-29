@@ -91,7 +91,7 @@ enum CLI {
             print(usage)
             exit(0)
         case .version:
-            print("logos \(Updater.installedVersion)")
+            print("logos \(Updater.displayVersion)")
             exit(0)
         case .transcribe(let file, let app, let cleanup):
             runAsync { await transcribe(file: file, app: app, cleanup: cleanup) }

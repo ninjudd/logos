@@ -11,6 +11,22 @@ import Testing
         #expect(AudioInput.resolve(AudioInput.builtIn, among: [volt, mac]) == mac)
     }
 
+    private let airPods = AudioInput.Device(id: 3, uid: "AA-BB-CC-DD-EE-FF:input", name: "AirPods Pro", isBuiltIn: false, isBluetooth: true)
+
+    // Catches the built-in setting following macOS to AirPods once connecting
+    // them makes them the default input.
+    @Test func builtInIgnoresABluetoothDefaultInput() {
+        let device = AudioInput.recordingDevice(for: AudioInput.builtIn, among: [airPods, mac], defaultInput: airPods)
+        #expect(device == mac)
+    }
+
+    // Catches Settings hiding its Bluetooth warning when "System default input"
+    // is chosen and the default input is AirPods.
+    @Test func systemDefaultRecordsFromABluetoothDefaultInput() {
+        let device = AudioInput.recordingDevice(for: AudioInput.systemDefault, among: [mac, airPods], defaultInput: airPods)
+        #expect(device?.isBluetooth == true)
+    }
+
     @Test func chosenDeviceIsUsedWhenConnected() {
         #expect(AudioInput.resolve(volt.uid, among: [mac, volt]) == volt)
     }

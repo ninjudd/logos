@@ -140,8 +140,9 @@ private struct ConfigTab: View {
                 ShortcutField(hotkey: model.binding(\.hotkey, ["hotkey"]) { $0.spec },
                               setRecording: model.setRecording)
                 VStack(alignment: .leading, spacing: 4) {
-                    Toggle("Tap the hotkey to start and stop", isOn: model.binding(\.tapToToggle, ["tapToToggle"]))
-                    Text("Tap once to record without holding, and tap again to paste. Click the X on the recording, or press Esc, to cancel it.")
+                    Toggle("Double-tap the hotkey to record hands-free",
+                           isOn: model.binding(\.doubleTapHandsFree, ["doubleTapHandsFree"]))
+                    Text("Double-tap to record without holding, and tap once to paste. Click the X on the recording, or press Esc, to cancel it.")
                         .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
                 MicrophonePicker(selection: model.binding(\.inputDevice, ["inputDevice"]))

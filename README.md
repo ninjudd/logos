@@ -127,7 +127,7 @@ It prints the raw and cleaned text and how long the whole run took.
 
 Hold the hotkey, talk, and let go. Or tap the hotkey, talk, and tap it again.
 
-- **While you hold the key**, a pill at the bottom of the screen shows the frequencies in your voice, low pitches on the left. A spinner follows while Logos transcribes and cleans up.
+- **While you hold the key**, a pill at the bottom of the screen shows the frequencies in your voice, low pitches on the left. A spinner follows, labeled "Transcribing…" while Logos turns your speech into text and "Polishing…" while the cleanup model rewrites it.
 - **A quick tap** shorter than `minHoldSeconds` starts a hands-free recording, so you can talk without holding the key. Tap the hotkey again to stop, and Logos pastes what you said. To throw the recording away, click the X on the pill or press Esc. Other keys and clicks don't end it. To turn tapping off, turn off **Tap the hotkey to start and stop** in **Settings… → Config**, which sets `tapToToggle` in `config.json`. A quick tap is then ignored.
 - **A hold with nothing said** shows "No speech detected" and pastes nothing. Logos measures how loud each recording is before it transcribes it, and a recording quieter than `silenceThresholdDB` goes to no model. Given silence, Whisper models can answer with made-up text, often a word from your dictionary.
 - **Pressing another key or clicking** while you hold a modifier hotkey cancels the recording, so the modifier's shortcuts keep working.

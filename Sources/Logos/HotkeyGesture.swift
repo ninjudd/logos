@@ -100,6 +100,14 @@ struct HotkeyGesture {
         }
     }
 
+    /// The pill's stop button was clicked. Returns true when a hands-free
+    /// recording was running, which should now be transcribed.
+    mutating func stop() -> Bool {
+        guard isHandsFree else { return false }
+        state = .idle
+        return true
+    }
+
     /// No second tap came in time. Returns true when the recording, kept for
     /// one, should be thrown away.
     mutating func secondTapTimedOut() -> Bool {

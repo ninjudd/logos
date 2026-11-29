@@ -47,6 +47,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         statusItem.menu = menu
         NSApp.mainMenu = Self.mainMenu()
 
+        // A message or card covers the pill or spinner while it shows; bring it back after.
+        overlay.onDismiss = { [weak self] in MainActor.assumeIsolated { self?.refreshOverlay() } }
         hotkey.hotkey = { ConfigStore.shared.current.hotkey }
         hotkey.onPress = { [weak self] in MainActor.assumeIsolated { self?.hotkeyPressed() } }
         hotkey.onRelease = { [weak self] in MainActor.assumeIsolated { self?.hotkeyReleased() } }
@@ -54,10 +56,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         hotkey.onKeyDown = { [weak self] keyCode in
             MainActor.assumeIsolated {
                 guard let self, keyCode == Keys.escape else { return }
-                if self.gesture.isHandsFree {
-                    self.cancelRecording()
-                } else if self.overlay.isShowingResult {
+                // The card covers a hands-free pill, so Esc closes it first.
+                if self.overlay.isShowingResult {
                     self.overlay.hide()
+                    self.refreshOverlay()
+                } else if self.gesture.isHandsFree {
+                    self.cancelRecording()
                 }
             }
         }
@@ -317,7 +321,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         secondTapTimer?.cancel()
         secondTapTimer = nil
         hotkey.swallowsEscape = false
-        overlay.cancelRecording = nil
+        overlay.handsFreeButtons = nil
         return r
     }
 
@@ -365,11 +369,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// The hotkey was double-tapped, so the recording goes on until the next tap.
     private func goHandsFree() {
         hotkey.swallowsEscape = true
-        overlay.cancelRecording = { [weak self] in MainActor.assumeIsolated { self?.cancelRecording() } }
+        overlay.handsFreeButtons = HandsFreeButtons(
+            stop: { [weak self] in MainActor.assumeIsolated { self?.stopHandsFree() } },
+            cancel: { [weak self] in MainActor.assumeIsolated { self?.cancelRecording() } })
         // Show the pill now, rather than after the hold delay, so the double tap visibly did something.
         overlayShown = true
         overlay.show(.recording)
         setIcon(recording: true)
+    }
+
+    /// The pill's stop button: transcribe and paste, as the stopping tap does.
+    private func stopHandsFree() {
+        guard gesture.stop() else { return }
+        finishRecording(ConfigStore.shared.current)
     }
 
     private func cancelRecording() {
@@ -452,12 +464,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         refreshOverlay()
     }
 
+    /// Shows what's going on now. A message or card stays until it times out or
+    /// is closed, and `overlay.onDismiss` then calls this to bring back the pill.
     private func refreshOverlay() {
+        guard !overlay.isHoldingContent else { return }
         if (recorder != nil || gesture.isHandsFree) && overlayShown {
             overlay.show(.recording)
-        } else if pending > 0 && !overlay.isShowingResult {
+        } else if pending > 0 {
             overlay.show(.processing(stageLabel))
-        } else if !overlay.isHoldingContent {
+        } else {
             overlay.hide()
         }
     }

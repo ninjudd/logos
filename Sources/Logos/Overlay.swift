@@ -1,6 +1,14 @@
 import AppKit
 import SwiftUI
 
+/// What the buttons on a hands-free recording's pill do.
+struct HandsFreeButtons {
+    /// Stop the recording and paste it, as the stopping tap does.
+    var stop: () -> Void
+    /// Throw the recording away.
+    var cancel: () -> Void
+}
+
 final class OverlayModel: ObservableObject {
     enum Phase: Equatable {
         case recording
@@ -18,8 +26,8 @@ final class OverlayModel: ObservableObject {
     var resultTextHeight: CGFloat = 0
     var copy: () -> Void = {}
     var close: () -> Void = {}
-    /// Set during a hands-free recording, which shows an X that calls it.
-    @Published var cancelRecording: (() -> Void)?
+    /// Set during a hands-free recording, whose pill shows a stop button and an X.
+    @Published var handsFree: HandsFreeButtons?
 
     /// Per-frame decay at 30 frames a second: a bar falls to a tenth of its height
     /// in about half a second once its frequency goes quiet.
@@ -43,6 +51,19 @@ struct OverlayView: View {
         }
     }
 
+    private func pillButton(_ symbol: String, help: String, label: String,
+                            action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 16))
+                .foregroundStyle(.white.opacity(0.75))
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .help(help)
+        .accessibilityLabel(label)
+    }
+
     private var pill: some View {
         HStack(spacing: 8) {
             switch model.phase {
@@ -55,16 +76,10 @@ struct OverlayView: View {
                     }
                 }
                 .animation(.linear(duration: 1.0 / 30), value: model.levels)
-                if let cancel = model.cancelRecording {
-                    Button(action: cancel) {
-                        Image(systemName: "xmark.circle.fill")
-                            .font(.system(size: 16))
-                            .foregroundStyle(.white.opacity(0.75))
-                            .contentShape(Circle())
-                    }
-                    .buttonStyle(.plain)
-                    .help("Cancel")
-                    .accessibilityLabel("Cancel recording")
+                if let buttons = model.handsFree {
+                    pillButton("stop.circle.fill", help: "Stop and paste", label: "Stop recording and paste",
+                               action: buttons.stop)
+                    pillButton("xmark.circle.fill", help: "Cancel", label: "Cancel recording", action: buttons.cancel)
                 }
             case .processing(let label):
                 ProgressView().controlSize(.small).tint(.white)
@@ -207,20 +222,24 @@ final class OverlayController {
     /// after a hide brings up a new one.
     var window: NSWindow { panel }
 
-    /// While set, the recording pill shows an X that calls this, and takes
-    /// clicks so the X can be pressed. Other pills ignore the mouse.
-    var cancelRecording: (() -> Void)? {
+    /// While set, the recording pill shows a stop button and an X, and takes
+    /// clicks so they can be pressed. Other pills ignore the mouse.
+    var handsFreeButtons: HandsFreeButtons? {
         didSet {
-            model.cancelRecording = cancelRecording
+            model.handsFree = handsFreeButtons
             if model.phase == .recording { fitPillToClicks() }
         }
     }
 
+    /// Runs when a message times out or the result card closes, so the app can
+    /// show what's still going on, such as a recording or a dictation in progress.
+    var onDismiss: () -> Void = {}
+
     /// A window that takes clicks takes them across its whole frame, its clear
-    /// parts too, so while the pill takes clicks for its X the panel shrinks to
-    /// the pill, and clicks beside it still reach the app behind.
+    /// parts too, so while the pill takes clicks for its buttons the panel
+    /// shrinks to the pill, and clicks beside it still reach the app behind.
     private func fitPillToClicks() {
-        let takesClicks = model.phase == .recording && cancelRecording != nil
+        let takesClicks = model.phase == .recording && handsFreeButtons != nil
         panel.ignoresMouseEvents = !takesClicks
         let size = takesClicks ? Self.evenPoints(NSHostingView(rootView: OverlayView(model: model)).fittingSize)
                                : Self.pillSize
@@ -260,7 +279,10 @@ final class OverlayController {
         messageToken += 1
         model.resultTextHeight = Self.textHeight(text)
         model.copy = copy
-        model.close = { [weak self] in self?.hide() }
+        model.close = { [weak self] in
+            self?.hide()
+            self?.onDismiss()
+        }
         model.phase = .result(text)
         renewPanel()
         panel.setContentSize(NSSize(width: Self.resultWidth,
@@ -270,13 +292,15 @@ final class OverlayController {
         panel.orderFrontRegardless()
     }
 
-    /// Shows a message, then hides it after a few seconds unless something replaced it.
+    /// Shows a message, then hides it after a few seconds unless something
+    /// replaced it, and calls `onDismiss` to bring back what it covered.
     func flash(_ text: String, seconds: Double = 4, success: Bool = false) {
         show(success ? .confirmation(text) : .message(text))
         let token = messageToken
         DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak self] in
             guard let self, self.messageToken == token else { return }
-            self.panel.orderOut(nil)
+            self.hide()
+            self.onDismiss()
         }
     }
 

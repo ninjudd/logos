@@ -56,6 +56,22 @@ import Testing
         #expect(gesture.state == .idle)
     }
 
+    // Catches the pill's stop button doing nothing, or stopping a recording that isn't hands-free.
+    @Test func theStopButtonStopsOnlyAHandsFreeRecording() {
+        var hold = HotkeyGesture()
+        _ = hold.press(at: at(0))
+        let duringHold = hold.stop()
+        #expect(!duringHold)
+        var gesture = HotkeyGesture()
+        doubleTap(&gesture)
+        _ = release(&gesture, at: 0.4)
+        let handsFree = gesture.stop()
+        #expect(handsFree)
+        #expect(gesture.state == .idle)
+        // The next press starts a new recording rather than stopping the old one.
+        #expect(gesture.press(at: at(2)) == .start)
+    }
+
     // Catches a tap then a hold, which is a hold, being left running after you let go.
     @Test func aTapThenAHoldFinishesWhenLetGo() {
         var gesture = HotkeyGesture()

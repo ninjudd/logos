@@ -39,7 +39,7 @@ import Testing
         let overlay = OverlayController()
         overlay.show(.recording)
         #expect(overlay.window.ignoresMouseEvents)
-        overlay.cancelRecording = {}
+        overlay.handsFreeButtons = HandsFreeButtons(stop: {}, cancel: {})
         #expect(!overlay.window.ignoresMouseEvents)
         overlay.hide()
         overlay.show(.recording)
@@ -47,7 +47,7 @@ import Testing
         #expect(!overlay.window.ignoresMouseEvents)
         overlay.show(.processing("Transcribing…"))
         #expect(overlay.window.ignoresMouseEvents)
-        overlay.cancelRecording = nil
+        overlay.handsFreeButtons = nil
         overlay.show(.recording)
         #expect(overlay.window.ignoresMouseEvents)
         overlay.hide()
@@ -59,7 +59,7 @@ import Testing
         let overlay = OverlayController()
         overlay.show(.recording)
         let wide = overlay.window.frame
-        overlay.cancelRecording = {}
+        overlay.handsFreeButtons = HandsFreeButtons(stop: {}, cancel: {})
         let pill = overlay.window.frame
         let fitting = NSHostingView(rootView: OverlayView(model: overlay.model)).fittingSize
         #expect(pill.width >= fitting.width && pill.width < fitting.width + 2)
@@ -74,9 +74,44 @@ import Testing
         overlay.hide()
         overlay.show(.recording)
         #expect(overlay.window.frame.size == pill.size)
-        overlay.cancelRecording = nil
+        overlay.handsFreeButtons = nil
         #expect(overlay.window.frame.size == wide.size)
         overlay.hide()
+    }
+
+    // Catches a message that hides a hands-free pill for good when it times out.
+    @Test func aTimedOutMessageHandsBackTheScreen() async throws {
+        let overlay = OverlayController()
+        var dismissed = 0
+        overlay.onDismiss = { dismissed += 1 }
+        overlay.flash("Cleanup failed", seconds: 0.05)
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(dismissed == 1)
+        #expect(!overlay.window.isVisible)
+    }
+
+    // Catches a replaced message bringing back the pill over whatever replaced it.
+    @Test func aReplacedMessageDoesNotHandBack() async throws {
+        let overlay = OverlayController()
+        var dismissed = 0
+        overlay.onDismiss = { dismissed += 1 }
+        overlay.flash("Cleanup failed", seconds: 0.05)
+        overlay.show(.recording)
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(dismissed == 0)
+        #expect(overlay.window.isVisible)
+        overlay.hide()
+    }
+
+    // Catches closing the card leaving a hands-free recording with no pill.
+    @Test func closingTheCardHandsBackTheScreen() {
+        let overlay = OverlayController()
+        var dismissed = 0
+        overlay.onDismiss = { dismissed += 1 }
+        overlay.showResult("hello") {}
+        overlay.model.close()
+        #expect(dismissed == 1)
+        #expect(!overlay.isShowingResult)
     }
 
     // Catches a copy card that opens in the stale window.

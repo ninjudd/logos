@@ -145,6 +145,8 @@ enum Keys {
         "enter": "return", "backspace": "delete",
     ]
 
+    static let escape: UInt16 = 53
+
     /// Keys that type a character: letters, digits, punctuation, and Space.
     static let typing: Set<UInt16> = Set(table.filter { $0.0.count == 1 || $0.2.count == 1 }.map(\.1)).union([49])
 

@@ -15,6 +15,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// and Logos must stay responsive when it does.
     private var audioQueue = AppDelegate.makeAudioQueue()
     private var microphone = MicrophoneStart()
+    private var gesture = HotkeyGesture()
+    /// Throws away a tap's recording when no second tap follows it in time.
+    private var secondTapTimer: DispatchWorkItem?
     private var pressedAt = Date()
     private var targetApp = ""
     private var targetRunningApp: NSRunningApplication?
@@ -45,13 +48,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         NSApp.mainMenu = Self.mainMenu()
 
         hotkey.hotkey = { ConfigStore.shared.current.hotkey }
-        hotkey.onPress = { [weak self] in MainActor.assumeIsolated { self?.startRecording() } }
-        hotkey.onRelease = { [weak self] in MainActor.assumeIsolated { self?.finishRecording() } }
-        hotkey.onCancel = { [weak self] in MainActor.assumeIsolated { self?.cancelRecording() } }
+        hotkey.onPress = { [weak self] in MainActor.assumeIsolated { self?.hotkeyPressed() } }
+        hotkey.onRelease = { [weak self] in MainActor.assumeIsolated { self?.hotkeyReleased() } }
+        hotkey.onCancel = { [weak self] in MainActor.assumeIsolated { self?.hotkeyInterrupted() } }
         hotkey.onKeyDown = { [weak self] keyCode in
             MainActor.assumeIsolated {
-                let escape: UInt16 = 53
-                if keyCode == escape, self?.overlay.isShowingResult == true { self?.overlay.hide() }
+                guard let self, keyCode == Keys.escape else { return }
+                if self.gesture.isHandsFree {
+                    self.cancelRecording()
+                } else if self.overlay.isShowingResult {
+                    self.overlay.hide()
+                }
             }
         }
         hotkey.install()
@@ -193,6 +200,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     // MARK: Recording
 
+    private func hotkeyPressed() {
+        switch gesture.press(at: Date()) {
+        case .start:
+            startRecording()
+        case .goHandsFree:
+            secondTapTimer?.cancel()
+            secondTapTimer = nil
+            goHandsFree()
+        case .none:
+            // The tap that stops a hands-free recording stops it when you let go.
+            break
+        }
+    }
+
     private func startRecording() {
         switch microphone.press() {
         case .ignore:
@@ -273,8 +294,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func tick() {
         guard let recorder else { return }
-        // Wait a moment before showing anything, so quick ⌥-shortcuts don't flash the overlay.
-        if !overlayShown && Date().timeIntervalSince(pressedAt) >= 0.15 {
+        // Wait a moment before showing anything, so quick ⌥-shortcuts don't flash the
+        // overlay. A tap that may be the first of a double tap shows nothing either.
+        if !overlayShown && !gesture.isAwaitingSecondTap && Date().timeIntervalSince(pressedAt) >= 0.15 {
             overlayShown = true
             overlay.show(.recording)
             setIcon(recording: true)
@@ -288,24 +310,75 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let r = recorder
         recorder = nil
         setIcon(recording: false)
+        // A recording kept for a second tap or running hands-free outlives the
+        // press that started it, so nothing else lets go of the microphone.
+        microphone.release()
+        gesture.end()
+        secondTapTimer?.cancel()
+        secondTapTimer = nil
+        hotkey.swallowsEscape = false
+        overlay.cancelRecording = nil
         return r
     }
 
+    private func hotkeyReleased() {
+        let config = ConfigStore.shared.current
+        switch gesture.release(at: Date(), minHold: config.minHoldSeconds, doubleTap: config.doubleTapHandsFree,
+                               isRecording: recorder != nil || microphone.isStarting) {
+        case .finish:
+            finishRecording(config)
+        case .discard:
+            cancelRecording()
+        case .keepRecording:
+            // The second tap of a double tap needs nothing more: it went hands-free when pressed.
+            if gesture.isAwaitingSecondTap { awaitSecondTap() }
+        case .none:
+            refreshOverlay()
+        }
+    }
+
+    /// Keeps the microphone running after a tap, so a second tap that comes in
+    /// time keeps what you said from the first. If none comes, the recording is
+    /// thrown away, as a lone tap always was.
+    private func awaitSecondTap() {
+        if overlayShown {
+            overlayShown = false
+            refreshOverlay()
+        }
+        let timer = DispatchWorkItem { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self, self.gesture.secondTapTimedOut() else { return }
+                self.cancelRecording()
+            }
+        }
+        secondTapTimer = timer
+        DispatchQueue.main.asyncAfter(deadline: .now() + HotkeyGesture.doubleTapWindow, execute: timer)
+    }
+
+    /// Another key or a click came while the hotkey was held. That cancels a
+    /// hold, so the hotkey's own shortcuts keep working, but not a hands-free
+    /// recording, which only the X, Esc, or the next tap ends.
+    private func hotkeyInterrupted() {
+        if gesture.cancelsOnInterruption { cancelRecording() }
+    }
+
+    /// The hotkey was double-tapped, so the recording goes on until the next tap.
+    private func goHandsFree() {
+        hotkey.swallowsEscape = true
+        overlay.cancelRecording = { [weak self] in MainActor.assumeIsolated { self?.cancelRecording() } }
+        // Show the pill now, rather than after the hold delay, so the double tap visibly did something.
+        overlayShown = true
+        overlay.show(.recording)
+        setIcon(recording: true)
+    }
+
     private func cancelRecording() {
-        microphone.release()
         if let r = endRecording() { discard(r) }
         refreshOverlay()
     }
 
-    private func finishRecording() {
-        microphone.release()
+    private func finishRecording(_ config: Config) {
         guard let r = endRecording() else {
-            refreshOverlay()
-            return
-        }
-        let config = ConfigStore.shared.current
-        guard Date().timeIntervalSince(pressedAt) >= config.minHoldSeconds else {
-            discard(r)
             refreshOverlay()
             return
         }
@@ -380,7 +453,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     private func refreshOverlay() {
-        if recorder != nil && overlayShown {
+        if (recorder != nil || gesture.isHandsFree) && overlayShown {
             overlay.show(.recording)
         } else if pending > 0 && !overlay.isShowingResult {
             overlay.show(.processing(stageLabel))
@@ -422,7 +495,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.removeAllItems()
         let config = ConfigStore.shared.current
         menu.addItem(NSMenuItem(title: "Logos \(Updater.displayVersion)", action: nil, keyEquivalent: ""))
-        menu.addItem(NSMenuItem(title: "Hold \(config.hotkey) to dictate", action: nil, keyEquivalent: ""))
+        let gesture = config.doubleTapHandsFree ? "Hold or double-tap" : "Hold"
+        menu.addItem(NSMenuItem(title: "\(gesture) \(config.hotkey) to dictate", action: nil, keyEquivalent: ""))
         if let updating {
             let log = (try? String(contentsOf: Paths.updateLog, encoding: .utf8)) ?? ""
             menu.addItem(NSMenuItem(title: "Updating to \(updating): \(Updater.progress(log: log))…", action: nil, keyEquivalent: ""))

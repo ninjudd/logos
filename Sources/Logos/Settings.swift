@@ -139,6 +139,12 @@ private struct ConfigTab: View {
             Section("Dictation") {
                 ShortcutField(hotkey: model.binding(\.hotkey, ["hotkey"]) { $0.spec },
                               setRecording: model.setRecording)
+                VStack(alignment: .leading, spacing: 4) {
+                    Toggle("Double-tap the hotkey to record hands-free",
+                           isOn: model.binding(\.doubleTapHandsFree, ["doubleTapHandsFree"]))
+                    Text("Double-tap to record without holding, and tap once to paste. Click the X on the recording, or press Esc, to cancel it.")
+                        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
                 MicrophonePicker(selection: model.binding(\.inputDevice, ["inputDevice"]))
                 TextField("Shortest hold, in seconds", value: model.binding(\.minHoldSeconds, ["minHoldSeconds"]),
                           format: .number)
@@ -359,7 +365,7 @@ private struct ShortcutField: View {
         switch event.type {
         case .keyDown:
             let modifiers = event.modifierFlags.intersection(Hotkey.comboModifiers)
-            if event.keyCode == 53 && modifiers.isEmpty {
+            if event.keyCode == Keys.escape && modifiers.isEmpty {
                 stop()
                 return
             }

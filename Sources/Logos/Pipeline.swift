@@ -33,7 +33,7 @@ enum Pipeline {
         if raw.isEmpty {
             outcome.warning = "No speech detected"
         } else if config.cleanup.enabled {
-            stage("Cleaning up…")
+            stage("Polishing…")
             do {
                 outcome.text = try await Cleaner.clean(raw, prompt: prompt, app: app, vocabulary: vocabulary,
                                                        context: context, config: config)

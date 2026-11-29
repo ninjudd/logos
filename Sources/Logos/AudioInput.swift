@@ -55,7 +55,13 @@ enum AudioInput {
     /// The device Logos records from for an `inputDevice` setting: the one
     /// `resolve` picks, or macOS's default input when it picks none.
     static func recordingDevice(for setting: String, among devices: [Device]) -> Device? {
-        resolve(setting, among: devices) ?? defaultInput(among: devices)
+        recordingDevice(for: setting, among: devices, defaultInput: defaultInput(among: devices))
+    }
+
+    /// `recordingDevice(for:among:)` with macOS's default input given, so the
+    /// choice can be worked out without reading the hardware.
+    static func recordingDevice(for setting: String, among devices: [Device], defaultInput: Device?) -> Device? {
+        resolve(setting, among: devices) ?? defaultInput
     }
 
     /// The device to record from for an `inputDevice` setting, or nil to use

@@ -460,9 +460,20 @@ final class SettingsWindowController {
             window.setContentSize(NSSize(width: 640, height: 600))
             window.isReleasedWhenClosed = false
             window.center()
+            NotificationCenter.default.addObserver(
+                forName: NSWindow.willCloseNotification, object: window, queue: .main
+            ) { _ in
+                MainActor.assumeIsolated { _ = NSApp.setActivationPolicy(.accessory) }
+            }
             self.window = window
         }
+        // Logos runs without a Dock icon, and macOS can refuse to bring such
+        // an app forward, which leaves Settings behind the app in front. While
+        // Settings is open, Logos takes a Dock icon and a place in Cmd-Tab so
+        // the window comes to the front and stays easy to find.
+        NSApp.setActivationPolicy(.regular)
         NSApp.activate()
         window?.makeKeyAndOrderFront(nil)
+        window?.orderFrontRegardless()
     }
 }

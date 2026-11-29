@@ -18,6 +18,8 @@ final class OverlayModel: ObservableObject {
     var resultTextHeight: CGFloat = 0
     var copy: () -> Void = {}
     var close: () -> Void = {}
+    /// Set during a hands-free recording, which shows an X that calls it.
+    @Published var cancelRecording: (() -> Void)?
 
     /// Per-frame decay at 30 frames a second: a bar falls to a tenth of its height
     /// in about half a second once its frequency goes quiet.
@@ -53,6 +55,17 @@ struct OverlayView: View {
                     }
                 }
                 .animation(.linear(duration: 1.0 / 30), value: model.levels)
+                if let cancel = model.cancelRecording {
+                    Button(action: cancel) {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.system(size: 16))
+                            .foregroundStyle(.white.opacity(0.75))
+                            .contentShape(Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .help("Cancel")
+                    .accessibilityLabel("Cancel recording")
+                }
             case .processing(let label):
                 ProgressView().controlSize(.small).tint(.white)
                 Text(label)
@@ -193,6 +206,15 @@ final class OverlayController {
     /// after a hide brings up a new one.
     var window: NSWindow { panel }
 
+    /// While set, the recording pill shows an X that calls this, and takes
+    /// clicks so the X can be pressed. Other pills ignore the mouse.
+    var cancelRecording: (() -> Void)? {
+        didSet {
+            model.cancelRecording = cancelRecording
+            if model.phase == .recording { panel.ignoresMouseEvents = cancelRecording == nil }
+        }
+    }
+
     func show(_ phase: OverlayModel.Phase) {
         messageToken += 1
         if phase == .recording && !(panel.isVisible && model.phase == .recording) {
@@ -200,13 +222,14 @@ final class OverlayController {
         }
         let wasResult = isShowingResult
         model.phase = phase
-        panel.ignoresMouseEvents = true
         if !panel.isVisible || wasResult {
             renewPanel()
             panel.setContentSize(Self.pillSize)
             position()
             panel.orderFrontRegardless()
         }
+        // After renewPanel, which makes a panel that ignores the mouse.
+        panel.ignoresMouseEvents = !(phase == .recording && cancelRecording != nil)
     }
 
     /// Shows text that had nowhere to be pasted, with buttons to copy or close it.

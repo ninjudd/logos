@@ -125,11 +125,12 @@ It prints the raw and cleaned text and how long the whole run took.
 
 ## Use it
 
-Hold the hotkey, talk, and let go.
+Hold the hotkey, talk, and let go. Or tap the hotkey, talk, and tap it again.
 
 - **While you hold the key**, a pill at the bottom of the screen shows the frequencies in your voice, low pitches on the left. A spinner follows while Logos transcribes and cleans up.
+- **A quick tap** shorter than `minHoldSeconds` starts a hands-free recording, so you can talk without holding the key. Tap the hotkey again to stop, and Logos pastes what you said. To throw the recording away, click the X on the pill or press Esc. Other keys and clicks don't end it. To turn tapping off, turn off **Tap the hotkey to start and stop** in **Settings… → Config**, which sets `tapToToggle` in `config.json`. A quick tap is then ignored.
 - **A hold with nothing said** shows "No speech detected" and pastes nothing. Logos measures how loud each recording is before it transcribes it, and a recording quieter than `silenceThresholdDB` goes to no model. Given silence, Whisper models can answer with made-up text, often a word from your dictionary.
-- **A quick tap** shorter than `minHoldSeconds` is ignored. Pressing another key or clicking while you hold a modifier hotkey cancels the recording, so the modifier's shortcuts keep working.
+- **Pressing another key or clicking** while you hold a modifier hotkey cancels the recording, so the modifier's shortcuts keep working.
 - **With no text field focused**, such as on the desktop, Logos shows the dictation in a card instead of pasting it into nothing. Click the copy icon beside the text, and press Esc or click the X to dismiss the card.
 - **The menu bar icon** has **Settings…**, **Open History**, **Copy Last Dictation**, **Check for Updates…**, **Check for Updates Automatically**, and **Launch at Login**.
 
@@ -186,7 +187,8 @@ A key you leave empty falls back to the `<PROVIDER>_API_KEY` environment variabl
 | Setting | Default | What it does |
 | --- | --- | --- |
 | `hotkey` | `option` | The key to hold. A modifier alone, either side or one side (`option`, `rightOption`, `leftCommand`, `fn`), or any key with optional modifiers (`f13`, `ctrl+space`, `cmd+shift+d`). |
-| `minHoldSeconds` | `0.3` | The shortest hold that counts as a dictation. |
+| `minHoldSeconds` | `0.3` | The shortest hold that counts as a dictation. A shorter press is a tap. |
+| `tapToToggle` | `true` | A tap of the hotkey starts a hands-free recording, and the next tap stops it. `false` ignores taps. |
 | `silenceThresholdDB` | `-45` | The level below which a recording counts as silence, in decibels below the loudest sound a recording can hold (dBFS). Logos measures the recording's loudest 50 milliseconds. Below this level, the recording goes to no model and nothing is pasted. Speech usually measures between -30 and -10, and a quiet room between -60 and -50. Logos also drops a server model's transcript that only repeats its hint when the recording is quieter than this level plus 15. `-100` sends every recording and turns that level check off. Logos still drops such a transcript when Whisper scores it 0.3 or more for holding no speech. |
 | `inputDevice` | `builtIn` | The microphone: `builtIn`, `system` for macOS's default input, or a device's UID from the **Microphone** menu. |
 | `transcription.model` | `apple` | The speech model. |

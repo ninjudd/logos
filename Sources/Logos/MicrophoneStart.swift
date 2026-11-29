@@ -25,6 +25,9 @@ struct MicrophoneStart {
         case abandoned
     }
 
+    /// Whether a start is still running.
+    var isStarting: Bool { inFlight != nil }
+
     mutating func press() -> Press {
         guard !holding else { return .ignore }
         holding = true

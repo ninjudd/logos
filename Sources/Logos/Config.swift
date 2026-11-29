@@ -36,8 +36,12 @@ struct Config: Codable {
 
     /// The key to hold while dictating. See Hotkey for the forms it takes.
     var hotkey = Hotkey.option
-    /// Holds shorter than this are treated as a tap and discarded.
+    /// Holds shorter than this are treated as a tap. A tap starts a hands-free
+    /// recording when tapToToggle is on, and is discarded when it's off.
     var minHoldSeconds = 0.3
+    /// Tap the hotkey to start recording without holding it, and tap it again
+    /// to stop. The recording shows an X that cancels it, as Esc does.
+    var tapToToggle = true
     /// Recordings whose loudest 50 ms stays below this level, in dBFS, count as
     /// silence and are never transcribed. -100 sends every recording.
     var silenceThresholdDB = -45.0

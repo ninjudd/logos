@@ -139,6 +139,11 @@ private struct ConfigTab: View {
             Section("Dictation") {
                 ShortcutField(hotkey: model.binding(\.hotkey, ["hotkey"]) { $0.spec },
                               setRecording: model.setRecording)
+                VStack(alignment: .leading, spacing: 4) {
+                    Toggle("Tap the hotkey to start and stop", isOn: model.binding(\.tapToToggle, ["tapToToggle"]))
+                    Text("Tap once to record without holding, and tap again to paste. Click the X on the recording, or press Esc, to cancel it.")
+                        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
                 MicrophonePicker(selection: model.binding(\.inputDevice, ["inputDevice"]))
                 TextField("Shortest hold, in seconds", value: model.binding(\.minHoldSeconds, ["minHoldSeconds"]),
                           format: .number)

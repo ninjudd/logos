@@ -33,6 +33,25 @@ import Testing
         overlay.hide()
     }
 
+    // Catches an X that can't be clicked, or a pill that blocks clicks when it has no X.
+    @Test func recordingPillTakesClicksOnlyWithItsX() {
+        let overlay = OverlayController()
+        overlay.show(.recording)
+        #expect(overlay.window.ignoresMouseEvents)
+        overlay.cancelRecording = {}
+        #expect(!overlay.window.ignoresMouseEvents)
+        overlay.hide()
+        overlay.show(.recording)
+        // The new window after a hide takes clicks too.
+        #expect(!overlay.window.ignoresMouseEvents)
+        overlay.show(.processing("Transcribing…"))
+        #expect(overlay.window.ignoresMouseEvents)
+        overlay.cancelRecording = nil
+        overlay.show(.recording)
+        #expect(overlay.window.ignoresMouseEvents)
+        overlay.hide()
+    }
+
     // Catches a copy card that opens in the stale window.
     @Test func resultCardAfterAHideUsesANewWindow() {
         let overlay = OverlayController()

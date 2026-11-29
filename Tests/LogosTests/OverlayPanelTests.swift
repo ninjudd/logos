@@ -80,24 +80,32 @@ import Testing
     }
 
     // Catches a message that hides a hands-free pill for good when it times out.
-    @Test func aTimedOutMessageHandsBackTheScreen() async throws {
+    @Test(.timeLimit(.minutes(1))) func aTimedOutMessageHandsBackTheScreen() async {
         let overlay = OverlayController()
         var dismissed = 0
-        overlay.onDismiss = { dismissed += 1 }
-        overlay.flash("Cleanup failed", seconds: 0.05)
-        try await Task.sleep(for: .milliseconds(300))
+        await withCheckedContinuation { continuation in
+            overlay.onDismiss = {
+                dismissed += 1
+                continuation.resume()
+            }
+            overlay.flash("Cleanup failed", seconds: 0.05)
+        }
         #expect(dismissed == 1)
         #expect(!overlay.window.isVisible)
     }
 
     // Catches a replaced message bringing back the pill over whatever replaced it.
-    @Test func aReplacedMessageDoesNotHandBack() async throws {
+    @Test(.timeLimit(.minutes(1))) func aReplacedMessageDoesNotHandBack() async {
         let overlay = OverlayController()
         var dismissed = 0
         overlay.onDismiss = { dismissed += 1 }
         overlay.flash("Cleanup failed", seconds: 0.05)
         overlay.show(.recording)
-        try await Task.sleep(for: .milliseconds(300))
+        // The main queue runs its timers in deadline order, so this one runs
+        // after the replaced message's, however late both fire.
+        await withCheckedContinuation { continuation in
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { continuation.resume() }
+        }
         #expect(dismissed == 0)
         #expect(overlay.window.isVisible)
         overlay.hide()

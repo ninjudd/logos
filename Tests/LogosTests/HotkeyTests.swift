@@ -171,6 +171,19 @@ import Testing
         #expect(log.events == ["press", "release"])
     }
 
+    // Catches the stopping tap of a ⌃Esc hotkey arriving as Esc, which cancels
+    // the recording, while a plain Esc still cancels it.
+    @Test func modifiedEscapeHotkeyStillWorksWhileSwallowing() {
+        let log = Log(), monitor = monitor("ctrl+escape", log)
+        monitor.onKeyDown = { log.events.append("key\($0)") }
+        monitor.swallowsEscape = true
+        #expect(monitor.handle(.keyDown, key(53, down: true, flags: .maskControl)))
+        #expect(monitor.handle(.keyDown, key(53, down: true, flags: .maskControl)))
+        #expect(monitor.handle(.keyUp, key(53, down: false, flags: .maskControl)))
+        #expect(monitor.handle(.keyDown, key(53, down: true)))
+        #expect(log.events == ["press", "release", "key53"])
+    }
+
     // Catches the tap waiting on the app, which stalls every key press on the Mac
     // whenever starting the microphone does.
     @Test func callbacksRunAfterTheTapReturns() {

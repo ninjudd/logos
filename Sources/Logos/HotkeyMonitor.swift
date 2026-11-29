@@ -70,8 +70,8 @@ final class HotkeyMonitor {
         }
         if event.getIntegerValueField(.eventSourceUserData) == Paster.marker || isSuspended { return false }
         let hotkey = hotkey()
-        if swallowsEscape, type == .keyDown, hotkey.kind != .key(code: Keys.escape, modifiers: []),
-           event.getIntegerValueField(.keyboardEventKeycode) == Keys.escape {
+        if swallowsEscape, type == .keyDown, event.getIntegerValueField(.keyboardEventKeycode) == Keys.escape,
+           !isHotkey(hotkey, escape: event) {
             keyDown(Keys.escape)
             return true
         }
@@ -82,6 +82,13 @@ final class HotkeyMonitor {
         case .key(let code, let modifiers):
             return handleKey(code, modifiers, type, event)
         }
+    }
+
+    /// Whether an Esc press is the hotkey itself, such as ⌃Esc, or a repeat of
+    /// it while held, which the hotkey handles rather than a cancel.
+    private func isHotkey(_ hotkey: Hotkey, escape event: CGEvent) -> Bool {
+        guard case .key(code: Keys.escape, modifiers: let modifiers) = hotkey.kind else { return false }
+        return held || Self.comboModifiers(event.flags) == modifiers
     }
 
     private func handleModifier(_ modifier: Hotkey.Modifier, _ type: CGEventType, _ event: CGEvent) {

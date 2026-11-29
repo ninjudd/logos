@@ -364,7 +364,7 @@ private struct ShortcutField: View {
         switch event.type {
         case .keyDown:
             let modifiers = event.modifierFlags.intersection(Hotkey.comboModifiers)
-            if event.keyCode == 53 && modifiers.isEmpty {
+            if event.keyCode == Keys.escape && modifiers.isEmpty {
                 stop()
                 return
             }

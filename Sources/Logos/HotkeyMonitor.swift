@@ -15,7 +15,7 @@ final class HotkeyMonitor {
     /// Every key press in any app, by virtual key code.
     var onKeyDown: (UInt16) -> Void = { _ in }
     var hotkey: () -> Hotkey = { .option }
-    /// While Settings records a new hotkey, every key goes to Settings instead.
+    /// While the Config tab records a new hotkey, every key goes to it instead.
     var isSuspended = false
     /// Whether Esc cancels something now, such as a hands-free recording or a
     /// dictation being transcribed. The monitor then swallows Esc instead of

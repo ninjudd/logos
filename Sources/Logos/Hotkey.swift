@@ -71,7 +71,7 @@ struct Hotkey: Codable, Equatable, CustomStringConvertible {
         }
     }
 
-    /// How menus and Settings show the hotkey, such as "Right Option" or "⌃Space".
+    /// How the menu and the Config tab show the hotkey, such as "Right Option" or "⌃Space".
     var description: String {
         switch kind {
         case .modifier(let modifier):

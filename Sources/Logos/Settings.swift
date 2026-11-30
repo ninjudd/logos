@@ -8,7 +8,7 @@ enum ConfigFile {
         var root: [String: Any] = [:]
         if let data = try? Data(contentsOf: url), !data.isEmpty {
             guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-                throw LogosError("config.json isn't valid JSON, so Settings won't overwrite it. Fix it in a text editor first.")
+                throw LogosError("config.json isn't valid JSON, so Logos won't overwrite it. Fix it in a text editor first.")
             }
             root = object
         }
@@ -27,22 +27,38 @@ enum ConfigFile {
     }
 }
 
+/// The tabs of the Logos window.
+enum MainTab: Hashable {
+    case config, prompt, dictionary, history
+}
+
 @MainActor
 final class SettingsModel: ObservableObject {
+    @Published var tab = MainTab.config
     @Published var config = Config()
     @Published var prompt = ""
     @Published var dictionary = ""
     @Published var error: String?
+    /// The newest dictations in history.jsonl, newest first.
+    @Published var history: [History.Record] = []
+    /// How many dictations history.jsonl holds, which can be more than `history` lists.
+    @Published var historyTotal = 0
     /// Tells the app whether a new hotkey is being recorded.
     var setRecording: (Bool) -> Void = { _ in }
     private var pendingSaves: [String: Task<Void, Never>] = [:]
 
-    /// Reads all three files again, so edits made elsewhere show up.
+    /// Reads config, the prompt, the dictionary, and history again, so edits
+    /// made elsewhere show up.
     func reload() {
         config = ConfigStore.shared.current
         error = ConfigStore.shared.lastError
         prompt = (try? String(contentsOf: Paths.prompt, encoding: .utf8)) ?? DefaultPrompt.text
         dictionary = (try? String(contentsOf: Paths.dictionary, encoding: .utf8)) ?? Vocabulary.defaultText
+        reloadHistory()
+    }
+
+    func reloadHistory() {
+        (history, historyTotal) = History.recent()
     }
 
     /// A binding to one setting that saves it to config.json shortly after it changes.
@@ -95,24 +111,25 @@ final class SettingsModel: ObservableObject {
     }
 }
 
-struct SettingsView: View {
+struct MainView: View {
     @ObservedObject var model: SettingsModel
 
     var body: some View {
-        TabView {
-            ConfigTab(model: model).tabItem { Label("Config", systemImage: "gearshape") }
+        TabView(selection: $model.tab) {
+            ConfigTab(model: model).tabItem { Label("Config", systemImage: "gearshape") }.tag(MainTab.config)
             TextFileTab(
                 text: model.promptText,
                 help: "The cleanup prompt. {{app}} becomes the app you're dictating into, and {{dictionary}} the words in your dictionary. With {{transcript}}, the whole prompt is sent as one message with the transcript in that spot.",
                 file: Paths.prompt,
                 status: nil
-            ).tabItem { Label("Prompt", systemImage: "text.bubble") }
+            ).tabItem { Label("Prompt", systemImage: "text.bubble") }.tag(MainTab.prompt)
             TextFileTab(
                 text: model.dictionaryText,
                 help: "Words and names to transcribe and spell exactly, one per line. Context chooses their letter case; to say how, add a note after \": \", such as  logos: \"Logos\" for the app, \"logos\" for the command. Lines starting with # are ignored.",
                 file: Paths.dictionary,
                 status: "\(Vocabulary.parse(model.dictionary).count) words"
-            ).tabItem { Label("Dictionary", systemImage: "character.book.closed") }
+            ).tabItem { Label("Dictionary", systemImage: "character.book.closed") }.tag(MainTab.dictionary)
+            HistoryTab(model: model).tabItem { Label("History", systemImage: "clock") }.tag(MainTab.history)
         }
         .padding(16)
         .frame(minWidth: 600, minHeight: 520)
@@ -440,12 +457,12 @@ private struct TextFileTab: View {
     }
 }
 
-/// The Settings window, created the first time it's opened.
+/// Logos's window, with its settings and history, created the first time it's opened.
 @MainActor
-final class SettingsWindowController {
+final class MainWindowController {
     private let model = SettingsModel()
 
-    /// Pauses `hotkey` while Settings records a new one, so pressing the old
+    /// Pauses `hotkey` while the Config tab records a new one, so pressing the old
     /// hotkey doesn't start a dictation.
     init(hotkey: HotkeyMonitor) {
         model.setRecording = { hotkey.isSuspended = $0 }
@@ -457,11 +474,13 @@ final class SettingsWindowController {
         model.config[keyPath: keyPath] = ConfigStore.shared.current[keyPath: keyPath]
     }
 
-    func show() {
+    /// Brings the window forward, on `tab` when one is given.
+    func show(tab: MainTab? = nil) {
         model.reload()
+        if let tab { model.tab = tab }
         if window == nil {
-            let window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(model: model)))
-            window.title = "Logos Settings"
+            let window = NSWindow(contentViewController: NSHostingController(rootView: MainView(model: model)))
+            window.title = "Logos"
             window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
             window.setContentSize(NSSize(width: 640, height: 600))
             window.isReleasedWhenClosed = false
@@ -474,8 +493,8 @@ final class SettingsWindowController {
             self.window = window
         }
         // Logos runs without a Dock icon, and macOS can refuse to bring such
-        // an app forward, which leaves Settings behind the app in front. While
-        // Settings is open, Logos takes a Dock icon and a place in Cmd-Tab so
+        // an app forward, which leaves the window behind the app in front. While
+        // the window is open, Logos takes a Dock icon and a place in Cmd-Tab so
         // the window comes to the front and stays easy to find.
         NSApp.setActivationPolicy(.regular)
         NSApp.activate()

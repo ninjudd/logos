@@ -20,7 +20,7 @@ import Testing
         #expect(device == mac)
     }
 
-    // Catches Settings hiding its Bluetooth warning when "System default input"
+    // Catches the Config tab hiding its Bluetooth warning when "System default input"
     // is chosen and the default input is AirPods.
     @Test func systemDefaultRecordsFromABluetoothDefaultInput() {
         let device = AudioInput.recordingDevice(for: AudioInput.systemDefault, among: [mac, airPods], defaultInput: airPods)

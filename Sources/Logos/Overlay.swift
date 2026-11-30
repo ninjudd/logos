@@ -85,16 +85,16 @@ struct OverlayView: View {
                 }
             case .processing(let label):
                 ProgressView().controlSize(.small).tint(.white)
-                Text(label)
+                Text(label).fixedSize()
                 if let cancel = model.cancelProcessing {
                     pillButton("xmark.circle.fill", help: "Cancel", label: "Cancel dictation", action: cancel)
                 }
             case .message(let text):
                 Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.yellow)
-                Text(text).lineLimit(2)
+                Text(text).lineLimit(1).truncationMode(.middle)
             case .confirmation(let text):
                 Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
-                Text(text)
+                Text(text).lineLimit(1).truncationMode(.middle)
             case .result:
                 EmptyView()
             }
@@ -171,6 +171,8 @@ final class OverlayController {
     static let resultIconSize: CGFloat = 20
     static let resultIconGap: CGFloat = 8
     private static let pillSize = NSSize(width: 460, height: 60)
+    /// The least room the panel leaves at each side of the screen.
+    private static let screenMargin: CGFloat = 20
     private static let resultWidth: CGFloat = 440
     private static let resultMaxTextHeight: CGFloat = 160
     /// The card's header row and the gap below it.
@@ -238,7 +240,7 @@ final class OverlayController {
     var handsFreeButtons: HandsFreeButtons? {
         didSet {
             model.handsFree = handsFreeButtons
-            if model.phase == .recording { fitPillToClicks() }
+            if model.phase == .recording { fitPanel() }
         }
     }
 
@@ -247,7 +249,7 @@ final class OverlayController {
     var cancelProcessing: (() -> Void)? {
         didSet {
             model.cancelProcessing = cancelProcessing
-            if case .processing = model.phase { fitPillToClicks() }
+            if case .processing = model.phase { fitPanel() }
         }
     }
 
@@ -255,10 +257,13 @@ final class OverlayController {
     /// show what's still going on, such as a recording or a dictation in progress.
     var onDismiss: () -> Void = {}
 
-    /// A window that takes clicks takes them across its whole frame, its clear
-    /// parts too, so while the pill takes clicks for its buttons the panel
-    /// shrinks to the pill, and clicks beside it still reach the app behind.
-    private func fitPillToClicks() {
+    /// Sizes the panel to the pill, with its text on one line. A window that
+    /// takes clicks takes them across its whole frame, its clear parts too, so
+    /// while the pill takes clicks for its buttons the panel shrinks to the
+    /// pill, and clicks beside it still reach the app behind. Otherwise the
+    /// panel is at least `pillSize`, and grows for longer text up to the
+    /// screen's width, where the text is cut short in the middle.
+    private func fitPanel() {
         let takesClicks: Bool
         switch model.phase {
         case .recording: takesClicks = handsFreeButtons != nil
@@ -266,8 +271,14 @@ final class OverlayController {
         case .message, .confirmation, .result: takesClicks = false
         }
         panel.ignoresMouseEvents = !takesClicks
-        let size = takesClicks ? Self.evenPoints(NSHostingView(rootView: OverlayView(model: model)).fittingSize)
-                               : Self.pillSize
+        // Fixed size measures the text on one line, where a plain fitting size
+        // can wrap it. A view outside a window lays text out at 1x, which on a
+        // Retina screen can come up half a point short, so it gets the panel's scale.
+        let measure = OverlayView(model: model).fixedSize().environment(\.displayScale, panel.backingScaleFactor)
+        let pill = Self.evenPoints(NSHostingView(rootView: measure).fittingSize)
+        let screen = (panel.screen ?? NSScreen.main)?.visibleFrame.width ?? .greatestFiniteMagnitude
+        var size = takesClicks ? pill : NSSize(width: max(pill.width, Self.pillSize.width), height: Self.pillSize.height)
+        size.width = min(size.width, screen - 2 * Self.screenMargin)
         let frame = panel.frame
         guard frame.size != size else { return }
         panel.setFrame(NSRect(x: frame.midX - size.width / 2, y: frame.midY - size.height / 2,
@@ -295,7 +306,7 @@ final class OverlayController {
             panel.orderFrontRegardless()
         }
         // After renewPanel, which makes a pill-sized panel that ignores the mouse.
-        fitPillToClicks()
+        fitPanel()
     }
 
     /// Shows text that had nowhere to be pasted, with buttons to copy or close it.

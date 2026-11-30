@@ -30,6 +30,9 @@ enum Pipeline {
         entry.peakDB = level
         let silent = level.map { Loudness.isSilent($0, threshold: config.silenceThresholdDB) } ?? false
         do {
+            // A request can start before URLSession notices the cancel, which
+            // would send the audio anyway.
+            try Task.checkCancellation()
             var transcript = NoSpeech.Transcript(text: "")
             if !silent {
                 stage("Transcribing…")

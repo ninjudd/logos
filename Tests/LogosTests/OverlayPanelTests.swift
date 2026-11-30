@@ -61,7 +61,9 @@ import Testing
         let wide = overlay.window.frame
         overlay.handsFreeButtons = HandsFreeButtons(stop: {}, cancel: {})
         let pill = overlay.window.frame
-        let fitting = NSHostingView(rootView: OverlayView(model: overlay.model)).fittingSize
+        let scale = overlay.window.backingScaleFactor
+        let fitting = NSHostingView(rootView: OverlayView(model: overlay.model).environment(\.displayScale, scale))
+            .fittingSize
         #expect(pill.width >= fitting.width && pill.width < fitting.width + 2)
         #expect(pill.height >= fitting.height && pill.height < fitting.height + 2)
         #expect(pill.width < wide.width / 2 && pill.height < wide.height)
@@ -76,6 +78,48 @@ import Testing
         #expect(overlay.window.frame.size == pill.size)
         overlay.handsFreeButtons = nil
         #expect(overlay.window.frame.size == wide.size)
+        overlay.hide()
+    }
+
+    /// The width the pill needs for its text on one line, measured outside the
+    /// window and in it, where text can need half a point more.
+    private func oneLine(_ overlay: OverlayController) -> CGFloat {
+        max(NSHostingView(rootView: OverlayView(model: overlay.model).fixedSize()).fittingSize.width,
+            overlay.window.contentView?.fittingSize.width ?? 0)
+    }
+
+    // Catches the processing pill with its X sized half a point narrower than
+    // "Polishing…" needs in the window, which wraps the ellipsis onto a second line.
+    @Test func processingPillKeepsItsLabelOnOneLine() {
+        let overlay = OverlayController()
+        overlay.cancelProcessing = {}
+        overlay.show(.processing("Transcribing…"))
+        overlay.show(.processing("Polishing…"))
+        #expect(!overlay.window.ignoresMouseEvents)
+        #expect(overlay.window.frame.width >= oneLine(overlay))
+        overlay.hide()
+    }
+
+    // Catches a long message, such as the one an update shows, wrapping inside
+    // the panel instead of the panel growing to fit it.
+    @Test func longMessageWidensThePanel() {
+        let overlay = OverlayController()
+        overlay.show(.processing("Transcribing…"))
+        let wide = overlay.window.frame
+        overlay.flash("Updating to Logos v0.1.10. The menu shows its progress, and Logos restarts when it's done.")
+        let message = overlay.window.frame
+        #expect(message.width > wide.width)
+        #expect(message.width >= oneLine(overlay))
+        #expect(message.midX == wide.midX)
+        overlay.hide()
+    }
+
+    // Catches text too long for the screen pushing the panel off its edges.
+    @Test func panelStaysOnTheScreen() throws {
+        let overlay = OverlayController()
+        overlay.flash(String(repeating: "HTTP 500: the server had an error. ", count: 40))
+        let screen = try #require(overlay.window.screen ?? NSScreen.main).visibleFrame
+        #expect(overlay.window.frame.width <= screen.width)
         overlay.hide()
     }
 

@@ -8,7 +8,9 @@ extension History {
         let id: Int
         var time: Date?
         var app: String
-        /// What Logos pasted.
+        /// What Logos pasted, or for a cancelled dictation what it would have
+        /// pasted. That stays empty when the dictation is cancelled before
+        /// cleanup ends.
         var text: String
         /// The transcript before cleanup.
         var raw: String
@@ -148,6 +150,9 @@ private struct HistoryRow: View {
                     Text(record.cancelled ? "Nothing pasted" : "No text").foregroundStyle(.secondary).italic()
                 } else {
                     Text(record.text).textSelection(.enabled)
+                    if record.cancelled {
+                        Text("Not pasted").font(.caption).foregroundStyle(.secondary).italic()
+                    }
                 }
                 if !record.raw.isEmpty && record.raw != record.text {
                     detail("Transcript", record.raw)

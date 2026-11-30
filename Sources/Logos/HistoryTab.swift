@@ -27,7 +27,7 @@ extension History {
             guard let json = (try? JSONSerialization.jsonObject(with: line)) as? [String: Any] else { return nil }
             func string(_ key: String) -> String { json[key] as? String ?? "" }
             self.id = id
-            time = (json["time"] as? String).flatMap { ISO8601DateFormatter().date(from: $0) }
+            time = (json["time"] as? String).flatMap { Record.timeFormat.date(from: $0) }
             app = string("app")
             text = string("text")
             raw = string("raw")
@@ -39,6 +39,10 @@ extension History {
             let parts = [json["transcribeSeconds"], json["cleanupSeconds"]].compactMap { $0 as? Double }
             seconds = parts.isEmpty ? nil : parts.reduce(0, +)
         }
+
+        /// Reads the `time` field. One formatter serves every line, because
+        /// building one is slow and a load reads hundreds of lines.
+        private static let timeFormat = ISO8601DateFormatter()
 
         /// What the copy button copies: the pasted text, or the transcript when nothing was pasted.
         var copyText: String { text.isEmpty ? raw : text }

@@ -49,15 +49,22 @@ extension History {
     static let shownLimit = 500
 
     /// The newest `limit` dictations in `data`, newest first, and how many
-    /// lines the file has. Lines that aren't JSON objects are skipped.
+    /// dictations the file holds. Lines that aren't JSON objects are skipped
+    /// and left out of the count. Lines older than the newest `limit` aren't
+    /// read, so each of them counts as a dictation.
     static func recent(in data: Data, limit: Int = shownLimit) -> (records: [Record], total: Int) {
         let lines = data.split(separator: 0x0A, omittingEmptySubsequences: true)
         var records: [Record] = []
+        var skipped = 0
         for (index, line) in lines.enumerated().reversed() {
             guard records.count < limit else { break }
-            if let record = Record(line: Data(line), id: index) { records.append(record) }
+            if let record = Record(line: Data(line), id: index) {
+                records.append(record)
+            } else {
+                skipped += 1
+            }
         }
-        return (records, lines.count)
+        return (records, lines.count - skipped)
     }
 
     static func recent(at url: URL = Paths.history, limit: Int = shownLimit) -> (records: [Record], total: Int) {

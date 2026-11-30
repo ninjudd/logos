@@ -29,6 +29,14 @@ import Testing
         #expect(History.recent(in: data).records.map(\.text) == ["three", "one"])
     }
 
+    // Catches a skipped line counting as a dictation, so one dictation reads "the newest 1 of 2".
+    @Test func skippedLinesDontCount() {
+        let data = lines(#"{"text":"one"}"#, #"{"text":"tw"#)
+        let (records, total) = History.recent(in: data)
+        #expect(records.map(\.text) == ["one"])
+        #expect(total == 1)
+    }
+
     // Catches a line from an older Logos, without fields added since, being skipped.
     @Test func missingFieldsReadAsEmpty() throws {
         let record = try #require(History.recent(in: lines(#"{"raw":"hello"}"#)).records.first)

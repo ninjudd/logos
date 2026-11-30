@@ -1,0 +1,137 @@
+{
+ "version": 1,
+ "name": "Dictation history tab",
+ "project": "",
+ "pr": {
+  "repo": "ninjudd/logos",
+  "number": 48,
+  "title": "Show dictation history in Logos's main window",
+  "head": "6069d883c5b3b3a469ac94dfd36d7fae055f1d8b",
+  "headRef": "history-tab",
+  "base": "fc5880677a231142d163319d6415f3c50fc170b0",
+  "baseRef": "main"
+ },
+ "overview": {
+  "summary": [
+   "Logos is a menu bar dictation app: you hold a hotkey, talk, and it pastes a cleaned-up transcript. When <b>Keep a history of dictations</b> is on, each dictation is appended as one JSON line to <code>~/.config/logos/history.jsonl</code>.",
+   "Before this change, <b>Open History</b> handed that file to whatever app claims <code>.jsonl</code> files. macOS has none, so most people saw a \"no application\" dialog instead of their history. This pull request adds a <b>History</b> tab to Logos's window that reads the file back and lists the newest 500 dictations, newest first, and points <b>Open History</b> at that tab.",
+   "With history in it, the window is no longer only settings, so the change renames it: its title becomes Logos, and the menu item <b>Settings…</b> becomes <b>Open Logos…</b> (still ⌘,). The README, the agent install prompt, a user-facing error message, and code comments follow the rename."
+  ],
+  "cards": [
+   {
+    "id": "terms",
+    "title": "Terms",
+    "html": "<ul class=\"tight\"><li><code>history.jsonl</code>: one JSON object per dictation, written by <code>History.append</code> in <code>Pipeline.swift</code>.</li><li><code>History.Record</code>: one line read back for display; missing fields read as empty.</li><li><code>MainTab</code>: the window's tabs, Config, Prompt, Dictionary, and History.</li><li><code>SettingsModel</code>: the window's observable model; keeps its name because it still models settings.</li></ul>"
+   },
+   {
+    "id": "review",
+    "title": "Review so far",
+    "html": "<p>The first review raised one finding: <code>SettingsModel.reload()</code>'s docstring said it reads three files, but it now reads <code>history.jsonl</code> too. It also made two suggestions: reuse one <code>ISO8601DateFormatter</code>, and keep skipped lines out of the tab's dictation count. Later commits fix all three, and the review of this head is clean.</p>"
+   }
+  ]
+ },
+ "groups": [
+  {
+   "id": "reader",
+   "title": "Reading history back",
+   "kicker": "Parse history.jsonl into records, newest first, capped at 500",
+   "intro": [
+    "<code>History.recent(in:limit:)</code> splits the file on newlines, walks the lines from the end, and builds a <code>Record</code> for each line that is a JSON object until it has <code>limit</code> of them. It returns those records with the number of dictations in the file, which the tab shows as \"The newest 500 of N\". The count leaves out lines it read and rejected, but it counts each line older than the newest <code>limit</code> without parsing it.",
+    "Each record's <code>id</code> is the line's position in the file, so SwiftUI can tell rows apart. A line that is not a JSON object, such as half a line left by a crash, is skipped rather than hiding the whole history."
+   ],
+   "checks": [],
+   "files": [
+    {
+     "path": "Sources/Logos/HistoryTab.swift",
+     "note": "New: <code>History.Record</code>, <code>History.recent</code>, and the SwiftUI <code>HistoryTab</code>, <code>HistoryRow</code>, and <code>Badge</code> views.",
+     "checks": [
+      {
+       "kind": "context",
+       "text": "The keys read here (<code>time</code>, <code>app</code>, <code>raw</code>, <code>text</code>, <code>warning</code>, <code>dropped</code>, <code>transcriptionModel</code>, <code>cleanupModel</code>, <code>transcribeSeconds</code>, <code>cleanupSeconds</code>) match what <code>Pipeline.swift</code> writes. <code>cancelled</code> matches what <code>History.Entry.json</code> writes since this branch merged <code>main</code>'s cancel feature: present only as <code>true</code>, and read as false when absent.",
+       "line": 36
+      },
+      {
+       "kind": "context",
+       "text": "One shared <code>ISO8601DateFormatter</code>, with the default options that <code>Pipeline.swift</code> writes <code>time</code> with, parses every line's time.",
+       "line": 45
+      },
+      {
+       "kind": "context",
+       "text": "<code>total</code> subtracts only the lines that were parsed and rejected. Lines past the newest <code>limit</code> count as dictations without being parsed.",
+       "line": 71
+      }
+     ]
+    },
+    {
+     "path": "Tests/LogosTests/HistoryTests.swift",
+     "note": "Covers newest-first order, the cap and total, malformed lines skipped and left out of the count, missing fields, the cancelled flag, a full line as Logos writes it, and a missing file."
+    }
+   ]
+  },
+  {
+   "id": "window",
+   "title": "The History tab and the main window",
+   "kicker": "Add the tab, make tabs selectable, and rename the window",
+   "intro": [
+    "<code>MainView</code> (formerly <code>SettingsView</code>) now binds its <code>TabView</code> to <code>SettingsModel.tab</code>, a new <code>MainTab</code> value, so code can choose which tab shows. <code>MainWindowController.show(tab:)</code> (formerly <code>SettingsWindowController.show()</code>) sets it, and the menu's <b>Open History</b> calls <code>show(tab: .history)</code> instead of opening the file.",
+    "<code>SettingsModel.reload()</code> now also rereads the history, and the tab rereads it when it appears and when you click <b>Refresh</b>."
+   ],
+   "checks": [
+    {
+     "kind": "context",
+     "text": "The window still switches Logos to a regular app with a Dock icon while it is open and back to an accessory app when it closes; only names and comments changed there."
+    }
+   ],
+   "files": [
+    {
+     "path": "Sources/Logos/Settings.swift",
+     "note": "Adds <code>MainTab</code>, the <code>tab</code>, <code>history</code>, and <code>historyTotal</code> properties, <code>reloadHistory()</code>, the History tab, and the renames."
+    },
+    {
+     "path": "Sources/Logos/AppDelegate.swift",
+     "note": "Renames the controller and menu item to <b>Open Logos…</b>, and routes <b>Open History</b> to the History tab. The old code that created an empty <code>history.jsonl</code> before opening it is gone; <b>Show in Finder</b> opens the folder when the file is missing."
+    }
+   ]
+  },
+  {
+   "id": "rename",
+   "title": "Wording after the rename",
+   "kicker": "Docs, the install prompt, and comments say Open Logos… instead of Settings…",
+   "intro": [
+    "Every place that told you to open <b>Settings…</b> now says <b>Open Logos… → Config</b> or names the tab. The README also documents the History tab and the window. <code>web/index.html</code> embeds the same agent prompt as <code>web/install.md</code>, and <code>scripts/check-prompt.sh</code> confirms they still match."
+   ],
+   "checks": [
+    {
+     "kind": "verify",
+     "text": "Ran <code>scripts/check-prompt.sh</code> at this head: <code>web/index.html</code> and <code>web/install.md</code> match."
+    }
+   ],
+   "files": [
+    {
+     "path": "README.md"
+    },
+    {
+     "path": "web/index.html"
+    },
+    {
+     "path": "web/install.md"
+    },
+    {
+     "path": "Sources/Logos/Hotkey.swift"
+    },
+    {
+     "path": "Sources/Logos/HotkeyMonitor.swift"
+    },
+    {
+     "path": "Tests/LogosTests/AudioInputTests.swift"
+    },
+    {
+     "path": "Tests/LogosTests/ConfigFileTests.swift"
+    },
+    {
+     "path": "Tests/LogosTests/HotkeyTests.swift"
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,744 @@
+diff --git a/README.md b/README.md
+index 211ebd7..ddad16d 100644
+--- a/README.md
++++ b/README.md
+@@ -28,9 +28,9 @@ To have a coding agent such as Claude Code, Cursor, or Codex do it for you, give
+    - **Microphone**, so Logos can record while you hold the key. Click **Allow**.
+    - **Accessibility**, so Logos can notice the hotkey in other apps and press ⌘V for you. Open System Settings → Privacy & Security → Accessibility and turn on **Logos**. Until you do, holding Option does nothing, because Logos can't see the key. Logos notices the change within a few seconds, so you don't need to restart it.
+ 
+-4. Add an Anthropic API key for cleanup. Without one, Logos pastes the raw transcript and shows `Cleanup failed, pasted raw text: No anthropic key under "keys" in config.json` after every dictation. To dictate without cleanup and without the message, turn off **Clean up transcripts** under **Cleanup** in **Settings… → Config**.
++4. Add an Anthropic API key for cleanup. Without one, Logos pastes the raw transcript and shows `Cleanup failed, pasted raw text: No anthropic key under "keys" in config.json` after every dictation. To dictate without cleanup and without the message, turn off **Clean up transcripts** under **Cleanup** in **Open Logos… → Config**.
+    1. Sign in at [console.anthropic.com](https://console.anthropic.com), open **API Keys**, and create a key. The page shows the key only once, so copy it now.
+-   2. Click the waveform icon in the menu bar, choose **Settings…**, and paste the key into **anthropic** under **API keys** on the **Config** tab. Logos saves it as you type.
++   2. Click the waveform icon in the menu bar, choose **Open Logos…**, and paste the key into **anthropic** under **API keys** on the **Config** tab. Logos saves it as you type.
+ 
+ 5. Click into any text field, hold Option, say a sentence with an "um" in it, and let go. The cleaned-up text appears where you clicked.
+ 
+@@ -38,7 +38,7 @@ Transcription starts on Apple's on-device speech model, which needs no key and k
+ 
+ ## Choose a speech model
+ 
+-The speech model turns your recording into a raw transcript. Pick it from the **Model** menu under **Transcription** in **Settings… → Config**, or type any `provider/model` name there. The change applies to your next dictation.
++The speech model turns your recording into a raw transcript. Pick it from the **Model** menu under **Transcription** in **Open Logos… → Config**, or type any `provider/model` name there. The change applies to your next dictation.
+ 
+ | Model | Runs | Key | Speed | Hears your dictionary |
+ | --- | --- | --- | --- | --- |
+@@ -57,7 +57,7 @@ The speech model turns your recording into a raw transcript. Pick it from the **
+ ### Set up Groq
+ 
+ 1. Sign in at [console.groq.com](https://console.groq.com), open **API Keys**, and create a key. Copy it, because the page shows it only once.
+-2. In **Settings… → Config**, paste the key into **groq** under **API keys**.
++2. In **Open Logos… → Config**, paste the key into **groq** under **API keys**.
+ 3. Under **Transcription**, choose `groq/whisper-large-v3-turbo` from the **Model** menu.
+ 
+ Groq's free tier has no credits to run out. It's rate-limited instead: about 2,000 transcriptions a day, plus caps per minute and on audio per hour. A busy day of dictation uses a small fraction of that. If you hit a limit, Logos shows Groq's error instead of pasting. Switch back to `apple` in the same menu until the limit resets.
+@@ -66,22 +66,22 @@ Groq's free tier has no credits to run out. It's rate-limited instead: about 2,0
+ 
+ 1. Sign in at [platform.openai.com](https://platform.openai.com). OpenAI bills per minute of audio and has no free tier, so add a payment method and some credit under **Settings → Billing** first.
+ 2. Open [platform.openai.com/api-keys](https://platform.openai.com/api-keys), create a key, and copy it, because the page shows it only once.
+-3. In **Settings… → Config**, paste the key into **openai** under **API keys**.
++3. In **Open Logos… → Config**, paste the key into **openai** under **API keys**.
+ 4. Under **Transcription**, choose `openai/gpt-transcribe` from the **Model** menu.
+ 
+ ### Set up ElevenLabs
+ 
+ 1. Sign in at [elevenlabs.io](https://elevenlabs.io), open **Developers → API Keys**, and create a key with access to **Speech to Text**. Copy it.
+-2. In **Settings… → Config**, paste the key into **elevenlabs** under **API keys**.
++2. In **Open Logos… → Config**, paste the key into **elevenlabs** under **API keys**.
+ 3. Under **Transcription**, choose `elevenlabs/scribe_v3` from the **Model** menu.
+ 
+ ### Compare models on your own voice
+ 
+-Each line of `~/.config/logos/history.jsonl` records a dictation's model, its `raw` transcript before cleanup, and `transcribeSeconds`. Dictate with one model for a while, switch, and compare the two in that file.
++**Open Logos… → History** lists each dictation with its speech model, its transcript before cleanup, and how long it took. Dictate with one model for a while, switch, and compare the two. For more detail, such as `transcribeSeconds` on its own, read `~/.config/logos/history.jsonl`, which holds one line per dictation.
+ 
+ ## Choose a cleanup model
+ 
+-The cleanup model rewrites the raw transcript with your prompt: it removes filler words, applies your corrections, fixes punctuation, and spells your dictionary's words right. Pick it from the **Model** menu under **Cleanup** in **Settings… → Config**.
++The cleanup model rewrites the raw transcript with your prompt: it removes filler words, applies your corrections, fixes punctuation, and spells your dictionary's words right. Pick it from the **Model** menu under **Cleanup** in **Open Logos… → Config**.
+ 
+ - **`anthropic/claude-opus-5-5`** is the default.
+ - **`anthropic/claude-haiku-5-5`** answers faster and costs less, and it handles most dictation well.
+@@ -92,7 +92,7 @@ Turn off **Clean up transcripts** to paste the raw transcript. When cleanup fail
+ 
+ ## Teach Logos your words
+ 
+-Logos gets names, product names, and jargon right when they're in your dictionary. Open **Settings… → Dictionary** and add one word or phrase per line:
++Logos gets names, product names, and jargon right when they're in your dictionary. Open **Open Logos… → Dictionary** and add one word or phrase per line:
+ 
+ ```
+ Ninjudd
+@@ -104,7 +104,7 @@ An entry sets the spelling, not the capitalization: the cleanup model picks the
+ 
+ ## Use your contacts
+ 
+-Logos can spell the people you mention the way your contacts list them. In **Settings… → Config**, turn on **Use my contacts for names** and allow Contacts access when macOS asks.
++Logos can spell the people you mention the way your contacts list them. In **Open Logos… → Config**, turn on **Use my contacts for names** and allow Contacts access when macOS asks.
+ 
+ Logos reads your contacts on your Mac and keeps up with them, so a contact you add or change works on your next dictation. It matches each transcript against them there, and only the names of the people the transcript seems to mention, at most five, go to the cleanup model:
+ 
+@@ -117,7 +117,7 @@ To have Logos fill in your own email address, turn on **Include my email address
+ 
+ ## Tune the prompt
+ 
+-**Settings… → Prompt** holds the cleanup prompt, which Logos sends to the cleanup model with every dictation. Change it to match how you write: keep your own punctuation habits, format lists a certain way, or leave your phrasing alone. Logos rereads it on every dictation. The [prompt reference](#prompt-reference) lists the placeholders it can use.
++**Open Logos… → Prompt** holds the cleanup prompt, which Logos sends to the cleanup model with every dictation. Change it to match how you write: keep your own punctuation habits, format lists a certain way, or leave your phrasing alone. Logos rereads it on every dictation. The [prompt reference](#prompt-reference) lists the placeholders it can use.
+ 
+ To try a prompt change without dictating, run a recording through it with `logos transcribe`:
+ 
+@@ -130,21 +130,23 @@ It prints the raw and cleaned text and how long the whole run took.
+ 
+ ## Pick the hotkey and the microphone
+ 
+-- **Hotkey.** In **Settings… → Config**, click the hotkey button and press the key you want to hold. A modifier counts when you press and release it alone, such as Right Option or Fn. Any other key works too, alone or with modifiers, such as F13 or ⌃Space. Logos keeps that key from reaching other apps, so pick one you don't otherwise use.
+-- **Microphone.** Logos records from your Mac's built-in microphone, even when macOS switches its default input to AirPods, an audio interface, or a display. It never opens another microphone, so your AirPods keep playing at full quality while you dictate. To use another microphone, choose it from the **Microphone** menu. Logos falls back to the built-in microphone while the one you chose isn't connected. Settings warns you when your choice is a Bluetooth microphone, such as AirPods: these lag as they start, so Logos usually misses the beginning of what you say.
++- **Hotkey.** In **Open Logos… → Config**, click the hotkey button and press the key you want to hold. A modifier counts when you press and release it alone, such as Right Option or Fn. Any other key works too, alone or with modifiers, such as F13 or ⌃Space. Logos keeps that key from reaching other apps, so pick one you don't otherwise use.
++- **Microphone.** Logos records from your Mac's built-in microphone, even when macOS switches its default input to AirPods, an audio interface, or a display. It never opens another microphone, so your AirPods keep playing at full quality while you dictate. To use another microphone, choose it from the **Microphone** menu. Logos falls back to the built-in microphone while the one you chose isn't connected. The **Config** tab warns you when your choice is a Bluetooth microphone, such as AirPods: these lag as they start, so Logos usually misses the beginning of what you say.
+ 
+ ## Use it
+ 
+ Hold the hotkey, talk, and let go. Or double-tap the hotkey, talk, and tap it once more.
+ 
+ - **While you hold the key**, a pill at the bottom of the screen shows the frequencies in your voice, low pitches on the left. A spinner follows, labeled "Transcribing…" while Logos turns your speech into text and "Polishing…" while the cleanup model rewrites it.
+-- **To cancel a dictation** after you let go, press Esc or click the X on the spinner. Logos stops the request, pastes nothing, and keeps Esc from reaching the app you're typing in. If you dictated again before the first one finished, Esc cancels both. History still records the cancelled dictation, with `"cancelled": true`.
+-- **A double tap**, two taps within half a second, starts a hands-free recording, so you can talk without holding the key. Tap the hotkey once, or click ■ on the pill, to stop, and Logos pastes what you said. To throw the recording away, click the X on the pill or press Esc. A message or a card that covers the pill, such as an earlier dictation's error, gives way to it again when it closes. Other keys and clicks don't end it. Logos starts listening on the first tap, so you can start talking as you tap. To turn double taps off, turn off **Double-tap the hotkey to record hands-free** in **Settings… → Config**, which sets `doubleTapHandsFree` in `config.json`.
++- **To cancel a dictation** after you let go, press Esc or click the X on the spinner. Logos stops the request, pastes nothing, and keeps Esc from reaching the app you're typing in. If you dictated again before the first one finished, Esc cancels both. The **History** tab still lists the cancelled dictation, marked **Cancelled**.
++- **A double tap**, two taps within half a second, starts a hands-free recording, so you can talk without holding the key. Tap the hotkey once, or click ■ on the pill, to stop, and Logos pastes what you said. To throw the recording away, click the X on the pill or press Esc. A message or a card that covers the pill, such as an earlier dictation's error, gives way to it again when it closes. Other keys and clicks don't end it. Logos starts listening on the first tap, so you can start talking as you tap. To turn double taps off, turn off **Double-tap the hotkey to record hands-free** in **Open Logos… → Config**, which sets `doubleTapHandsFree` in `config.json`.
+ - **A single quick tap** shorter than `minHoldSeconds` is ignored.
+ - **A hold with nothing said** shows "No speech detected" and pastes nothing. Logos measures how loud each recording is before it transcribes it, and a recording quieter than `silenceThresholdDB` goes to no model. Given silence, Whisper models can answer with made-up text, often a word from your dictionary.
+ - **Pressing another key or clicking** while you hold a modifier hotkey cancels the recording, so the modifier's shortcuts keep working.
+ - **With no text field focused**, such as on the desktop, Logos shows the dictation in a card instead of pasting it into nothing. Click the copy icon beside the text, and press Esc or click the X to dismiss the card.
+-- **The menu bar icon** has **Settings…**, **Open History**, **Copy Last Dictation**, **Check for Updates…**, **Check for Updates Automatically**, and **Launch at Login**.
++- **The menu bar icon** has **Open Logos…**, **Open History**, **Copy Last Dictation**, **Check for Updates…**, **Check for Updates Automatically**, and **Launch at Login**.
++- **Open Logos…** opens the Logos window, with tabs for **Config**, **Prompt**, **Dictionary**, and **History**. While it's open, Logos shows a Dock icon, which goes away when you close the window.
++- **Open History** opens the Logos window on its **History** tab, which lists your newest 500 dictations, newest first. Each shows what Logos pasted, the transcript before cleanup when cleanup changed it, and any warning. Click the copy icon to copy a dictation, or **Show in Finder** to find `history.jsonl` itself.
+ 
+ ## Update
+ 
+@@ -158,19 +160,19 @@ To check from the app, choose **Check for Updates…** from the menu bar icon. L
+ 
+ While an update installs, the menu shows **Updating to vX.Y.Z** and how far it has got, such as "building 59%". The build takes about a minute. Logos then restarts and says **Updated to Logos X.Y.Z**. If an update fails, Logos says so and points to `~/.config/logos/update.log`, which holds the installer's output.
+ 
+-Logos also checks on its own, at launch and every hour, and asks GitHub at most once a day. When it finds a newer release, the menu shows **Update to vX.Y.Z…**, and `logos transcribe` warns that you're behind. To stop these checks, turn off **Check for Updates Automatically** in the menu, or **Check for updates automatically** in **Settings… → Config**. Both set `checkForUpdates` in `config.json`. Logos reads the setting at each hourly check, so the change needs no restart. **Check for Updates…** works either way.
++Logos also checks on its own, at launch and every hour, and asks GitHub at most once a day. When it finds a newer release, the menu shows **Update to vX.Y.Z…**, and `logos transcribe` warns that you're behind. To stop these checks, turn off **Check for Updates Automatically** in the menu, or **Check for updates automatically** in **Open Logos… → Config**. Both set `checkForUpdates` in `config.json`. Logos reads the setting at each hourly check, so the change needs no restart. **Check for Updates…** works either way.
+ 
+ ## Troubleshooting
+ 
+ - **Nothing happens when you hold the hotkey.** Check that **Logos** is on in System Settings → Privacy & Security → Accessibility. If it is, turn it off and on again.
+ - **The text lands on the clipboard instead of in the app.** The same Accessibility permission is missing.
+ - **Another app opens when you double-tap Option**, such as the Claude desktop app's Quick Entry. That app is listening for the same key, while the same double tap starts a hands-free recording in Logos. Turn off or change that app's shortcut, choose another Logos hotkey, or turn off **Double-tap the hotkey to record hands-free**.
+-- **"No speech detected" on every dictation.** Logos is recording from a device with no microphone attached. Choose **Built-in microphone (recommended)** from the **Microphone** menu in **Settings… → Config**.
++- **"No speech detected" on every dictation.** Logos is recording from a device with no microphone attached. Choose **Built-in microphone (recommended)** from the **Microphone** menu in **Open Logos… → Config**.
+ - **"No speech detected" when you spoke softly.** Your recording was quieter than `silenceThresholdDB`, so Logos didn't transcribe it. Each line of `history.jsonl` gives the dictation's `peakDB`, the level of its loudest 50 milliseconds. Speak closer to the microphone, or set `silenceThresholdDB` below the `peakDB` of your soft speech, such as `-55`.
+ - **"No speech detected" when you said one word.** A Whisper model gets a hint: your `transcription.prompt`, then your dictionary's words, then "Nothing. …". (`gpt-transcribe` and Scribe get your dictionary as a list of keywords instead, but Logos checks their transcripts the same way.) Given a breath, a click, a keypress, or a voiced "oh", a Whisper model tends to answer by continuing that hint, usually with "…", or with words from the hint, or with a stock phrase such as "Thank you." So Logos drops a server model's transcript in three cases. In the first, Whisper itself marks the transcript's segments as holding no speech. In the second, the transcript is punctuation alone. In the third, the transcript is only a run of the hint's words or a stock phrase, and either the recording's `peakDB` is below `silenceThresholdDB` plus 15, which is -30 by default, or Whisper scores it 0.3 or more for holding no speech. Groq's `whisper-large-v3-turbo` always scores 0, so only the level counts there. A word you said softly can meet that third case. The line in `history.jsonl` then gives the transcript as `dropped`, and `droppedReason` says which case dropped it: `noSpeech` for the first, `echo` for the others. Say the word louder, or with the words around it. Logos checks only server models' transcripts, not those of Apple's on-device models.
+-- **The start of each dictation is missing.** Logos is recording from a Bluetooth microphone, such as AirPods, which lags as it starts. Choose **Built-in microphone (recommended)** from the **Microphone** menu in **Settings… → Config**.
++- **The start of each dictation is missing.** Logos is recording from a Bluetooth microphone, such as AirPods, which lags as it starts. Choose **Built-in microphone (recommended)** from the **Microphone** menu in **Open Logos… → Config**.
+ - **"The microphone didn't respond."** The audio system was busy, usually because a display or an audio interface was connecting. Dictate again.
+-- **"Cleanup failed, pasted raw text."** The message names the cause, usually a missing or mistyped API key. Check the key under **API keys** in **Settings… → Config**.
++- **"Cleanup failed, pasted raw text."** The message names the cause, usually a missing or mistyped API key. Check the key under **API keys** in **Open Logos… → Config**.
+ - **A card appears where you expected a paste.** Logos didn't recognize that app's text field. Add the app's bundle ID to `alwaysPasteApps` in `config.json`. `osascript -e 'id of app "Ghostty"'` prints an app's bundle ID.
+ - **macOS asks for permissions again after an update.** macOS keeps them only while every build is signed by the same certificate. The build uses your Apple Development or Developer ID certificate when you have one. Otherwise it creates a "Logos Local Signing" certificate once, in its own keychain in `~/Library/Application Support/Logos`, and reuses it. Set `CODESIGN_IDENTITY` to pick a certificate yourself.
+ 
+@@ -181,7 +183,7 @@ Logos keeps its files in `~/.config/logos/` and rereads each one when it changes
+ - **`config.json`** holds settings and API keys, readable only by you. The **Config** tab writes only the setting you change, so settings you add by hand are kept.
+ - **`prompt.md`** is the cleanup prompt.
+ - **`dictionary.txt`** is your dictionary.
+-- **`history.jsonl`** logs each dictation's raw and cleaned text, models, timings, and loudness, and any transcript that Logos dropped as no speech. A dictation you cancelled has `"cancelled": true` and whatever text Logos had by then: `raw` is empty if you cancelled during "Transcribing…", and `text` is empty if you cancelled during "Polishing…".
++- **`history.jsonl`** logs each dictation's raw and cleaned text, models, timings, and loudness, and any transcript that Logos dropped as no speech. A dictation you cancelled has `"cancelled": true` and whatever text Logos had by then: `raw` is empty if you cancelled during "Transcribing…", and `text` is empty if you cancelled during "Polishing…". The **History** tab shows the newest 500.
+ - **`context.d/`** holds files other apps write to tell Logos what to listen for.
+ 
+ Models are named `provider/model`, and each provider's key goes under `keys`. You can leave out any setting you don't change:
+diff --git a/Sources/Logos/AppDelegate.swift b/Sources/Logos/AppDelegate.swift
+index d145854..f34ed40 100644
+--- a/Sources/Logos/AppDelegate.swift
++++ b/Sources/Logos/AppDelegate.swift
+@@ -6,7 +6,7 @@ import ServiceManagement
+ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
+     private let overlay = OverlayController()
+     private let hotkey = HotkeyMonitor()
+-    private lazy var settings = SettingsWindowController(hotkey: hotkey)
++    private lazy var mainWindow = MainWindowController(hotkey: hotkey)
+     private var statusItem: NSStatusItem!
+ 
+     private var recorder: Recorder?
+@@ -163,7 +163,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
+             overlay.flash(error.localizedDescription)
+             return
+         }
+-        settings.refresh(\.checkForUpdates)
++        mainWindow.refresh(\.checkForUpdates)
+     }
+ 
+     /// Runs the release's installer in the background. It builds the new version,
+@@ -278,7 +278,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
+         guard microphone.timedOut(id) else { return }
+         audioQueue = Self.makeAudioQueue()
+         _ = endRecording()
+-        overlay.flash("The microphone didn't respond. Try again, or choose another microphone in Settings.")
++        overlay.flash("The microphone didn't respond. Try again, or choose another microphone in Open Logos… → Config.")
+         NSLog("Logos: the microphone took more than 3 seconds to start; abandoned it")
+     }
+ 
+@@ -568,9 +568,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
+             menu.addItem(item("Grant Accessibility Access…", #selector(openAccessibility)))
+         }
+         menu.addItem(.separator())
+-        let settingsItem = item("Settings…", #selector(openSettings))
+-        settingsItem.keyEquivalent = ","
+-        menu.addItem(settingsItem)
++        let open = item("Open Logos…", #selector(openMain))
++        open.keyEquivalent = ","
++        menu.addItem(open)
+         menu.addItem(item("Open History", #selector(openHistory)))
+         let copy = item("Copy Last Dictation", #selector(copyLast))
+         copy.isEnabled = lastText != nil
+@@ -596,9 +596,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
+         return item
+     }
+ 
+-    @objc private func openSettings() { settings.show() }
++    @objc private func openMain() { mainWindow.show() }
+ 
+-    /// Logos shows this menu bar only while Settings is open. Text fields take
++    /// Logos shows this menu bar only while its window is open. Text fields take
+     /// ⌘C, ⌘V, ⌘A, and ⌘Z only from menu items, so it needs an Edit menu.
+     private static func mainMenu() -> NSMenu {
+         let main = NSMenu()
+@@ -623,12 +623,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
+         return main
+     }
+ 
+-    @objc private func openHistory() {
+-        if !FileManager.default.fileExists(atPath: Paths.history.path) {
+-            FileManager.default.createFile(atPath: Paths.history.path, contents: nil, attributes: [.posixPermissions: 0o600])
+-        }
+-        NSWorkspace.shared.open(Paths.history)
+-    }
++    @objc private func openHistory() { mainWindow.show(tab: .history) }
+ 
+     @objc private func copyLast() {
+         guard let lastText else { return }
+diff --git a/Sources/Logos/HistoryTab.swift b/Sources/Logos/HistoryTab.swift
+new file mode 100644
+index 0000000..25b3f9d
+--- /dev/null
++++ b/Sources/Logos/HistoryTab.swift
+@@ -0,0 +1,201 @@
++import AppKit
++import SwiftUI
++
++extension History {
++    /// One dictation read back from `history.jsonl`.
++    struct Record: Identifiable, Equatable {
++        /// The line's place in the file, counting from the first line.
++        let id: Int
++        var time: Date?
++        var app: String
++        /// What Logos pasted.
++        var text: String
++        /// The transcript before cleanup.
++        var raw: String
++        var warning: String
++        /// A transcript Logos dropped as no speech.
++        var dropped: String
++        var cancelled: Bool
++        var transcriptionModel: String
++        var cleanupModel: String
++        /// Transcription and cleanup together.
++        var seconds: Double?
++
++        /// Reads one line, or returns nil when it isn't a JSON object. Lines
++        /// from older versions of Logos lack some fields, which read as empty.
++        init?(line: Data, id: Int) {
++            guard let json = (try? JSONSerialization.jsonObject(with: line)) as? [String: Any] else { return nil }
++            func string(_ key: String) -> String { json[key] as? String ?? "" }
++            self.id = id
++            time = (json["time"] as? String).flatMap { Record.timeFormat.date(from: $0) }
++            app = string("app")
++            text = string("text")
++            raw = string("raw")
++            warning = string("warning")
++            dropped = string("dropped")
++            cancelled = json["cancelled"] as? Bool ?? false
++            transcriptionModel = string("transcriptionModel")
++            cleanupModel = string("cleanupModel")
++            let parts = [json["transcribeSeconds"], json["cleanupSeconds"]].compactMap { $0 as? Double }
++            seconds = parts.isEmpty ? nil : parts.reduce(0, +)
++        }
++
++        /// Reads the `time` field. One formatter serves every line, because
++        /// building one is slow and a load reads hundreds of lines.
++        private static let timeFormat = ISO8601DateFormatter()
++
++        /// What the copy button copies: the pasted text, or the transcript when nothing was pasted.
++        var copyText: String { text.isEmpty ? raw : text }
++    }
++
++    /// The most dictations the History tab lists. A long history would make
++    /// the list slow to build, and the file keeps the rest.
++    static let shownLimit = 500
++
++    /// The newest `limit` dictations in `data`, newest first, and how many
++    /// dictations the file holds. Lines that aren't JSON objects are skipped
++    /// and left out of the count. Lines older than the newest `limit` aren't
++    /// read, so each of them counts as a dictation.
++    static func recent(in data: Data, limit: Int = shownLimit) -> (records: [Record], total: Int) {
++        let lines = data.split(separator: 0x0A, omittingEmptySubsequences: true)
++        var records: [Record] = []
++        var skipped = 0
++        for (index, line) in lines.enumerated().reversed() {
++            guard records.count < limit else { break }
++            if let record = Record(line: Data(line), id: index) {
++                records.append(record)
++            } else {
++                skipped += 1
++            }
++        }
++        return (records, lines.count - skipped)
++    }
++
++    static func recent(at url: URL = Paths.history, limit: Int = shownLimit) -> (records: [Record], total: Int) {
++        guard let data = try? Data(contentsOf: url) else { return ([], 0) }
++        return recent(in: data, limit: limit)
++    }
++}
++
++/// Lists past dictations, newest first, from `history.jsonl`.
++struct HistoryTab: View {
++    @ObservedObject var model: SettingsModel
++
++    var body: some View {
++        VStack(alignment: .leading, spacing: 10) {
++            if model.history.isEmpty {
++                empty
++            } else {
++                List(model.history) { HistoryRow(record: $0) }
++                    .listStyle(.inset(alternatesRowBackgrounds: true))
++            }
++            HStack {
++                Text(summary).foregroundStyle(.secondary)
++                Spacer()
++                Button("Refresh") { model.reloadHistory() }
++                Button("Show in Finder") {
++                    if FileManager.default.fileExists(atPath: Paths.history.path) {
++                        NSWorkspace.shared.activateFileViewerSelecting([Paths.history])
++                    } else {
++                        NSWorkspace.shared.open(Paths.dir)
++                    }
++                }
++            }
++            .font(.callout)
++        }
++        .padding(4)
++        .onAppear { model.reloadHistory() }
++    }
++
++    private var empty: some View {
++        VStack(spacing: 6) {
++            Text("No dictations yet").font(.headline)
++            Text(model.config.saveHistory
++                 ? "Each dictation shows up here after Logos pastes it."
++                 : "History is off. Turn on Keep a history of dictations on the Config tab to keep one.")
++                .foregroundStyle(.secondary)
++                .multilineTextAlignment(.center)
++        }
++        .frame(maxWidth: .infinity, maxHeight: .infinity)
++    }
++
++    private var summary: String {
++        let shown = model.history.count
++        let total = model.historyTotal
++        if total > shown { return "The newest \(shown) of \(total) dictations, from history.jsonl" }
++        return total == 1 ? "1 dictation, from history.jsonl" : "\(total) dictations, from history.jsonl"
++    }
++}
++
++private struct HistoryRow: View {
++    let record: History.Record
++
++    var body: some View {
++        HStack(alignment: .top, spacing: 8) {
++            VStack(alignment: .leading, spacing: 4) {
++                HStack(spacing: 6) {
++                    if let time = record.time {
++                        Text(time, format: .dateTime.month(.abbreviated).day().hour().minute())
++                    }
++                    if !record.app.isEmpty { Text(record.app) }
++                    if record.cancelled { Badge(text: "Cancelled", color: .orange) }
++                    Spacer(minLength: 0)
++                    Text(models).lineLimit(1).truncationMode(.middle)
++                }
++                .font(.caption)
++                .foregroundStyle(.secondary)
++                if record.text.isEmpty {
++                    Text(record.cancelled ? "Nothing pasted" : "No text").foregroundStyle(.secondary).italic()
++                } else {
++                    Text(record.text).textSelection(.enabled)
++                }
++                if !record.raw.isEmpty && record.raw != record.text {
++                    detail("Transcript", record.raw)
++                }
++                if !record.dropped.isEmpty { detail("Dropped as no speech", record.dropped) }
++                if !record.warning.isEmpty {
++                    Label(record.warning, systemImage: "exclamationmark.triangle.fill")
++                        .font(.callout)
++                        .foregroundStyle(.secondary)
++                }
++            }
++            Button {
++                Paster.copy(record.copyText)
++            } label: {
++                Image(systemName: "square.on.square")
++            }
++            .buttonStyle(.borderless)
++            .help("Copy")
++            .accessibilityLabel("Copy")
++            .disabled(record.copyText.isEmpty)
++        }
++        .padding(.vertical, 4)
++    }
++
++    private var models: String {
++        var parts = [record.transcriptionModel, record.cleanupModel].filter { !$0.isEmpty }
++        if let seconds = record.seconds { parts.append(String(format: "%.1f s", seconds)) }
++        return parts.joined(separator: " · ")
++    }
++
++    private func detail(_ label: String, _ text: String) -> some View {
++        (Text("\(label): ").bold() + Text(text))
++            .font(.callout)
++            .foregroundStyle(.secondary)
++            .textSelection(.enabled)
++    }
++}
++
++private struct Badge: View {
++    let text: String
++    let color: Color
++
++    var body: some View {
++        Text(text)
++            .font(.caption2.weight(.semibold))
++            .padding(.horizontal, 5)
++            .padding(.vertical, 1)
++            .background(Capsule().fill(color.opacity(0.2)))
++            .foregroundStyle(color)
++    }
++}
+diff --git a/Sources/Logos/Hotkey.swift b/Sources/Logos/Hotkey.swift
+index cc8bfe3..c788c4b 100644
+--- a/Sources/Logos/Hotkey.swift
++++ b/Sources/Logos/Hotkey.swift
+@@ -71,7 +71,7 @@ struct Hotkey: Codable, Equatable, CustomStringConvertible {
+         }
+     }
+ 
+-    /// How menus and Settings show the hotkey, such as "Right Option" or "⌃Space".
++    /// How the menu and the Config tab show the hotkey, such as "Right Option" or "⌃Space".
+     var description: String {
+         switch kind {
+         case .modifier(let modifier):
+diff --git a/Sources/Logos/HotkeyMonitor.swift b/Sources/Logos/HotkeyMonitor.swift
+index 30f0588..0596b27 100644
+--- a/Sources/Logos/HotkeyMonitor.swift
++++ b/Sources/Logos/HotkeyMonitor.swift
+@@ -15,7 +15,7 @@ final class HotkeyMonitor {
+     /// Every key press in any app, by virtual key code.
+     var onKeyDown: (UInt16) -> Void = { _ in }
+     var hotkey: () -> Hotkey = { .option }
+-    /// While Settings records a new hotkey, every key goes to Settings instead.
++    /// While the Config tab records a new hotkey, every key goes to it instead.
+     var isSuspended = false
+     /// Whether Esc cancels something now, such as a hands-free recording or a
+     /// dictation being transcribed. The monitor then swallows Esc instead of
+diff --git a/Sources/Logos/Settings.swift b/Sources/Logos/Settings.swift
+index 55d62ee..051cda2 100644
+--- a/Sources/Logos/Settings.swift
++++ b/Sources/Logos/Settings.swift
+@@ -8,7 +8,7 @@ enum ConfigFile {
+         var root: [String: Any] = [:]
+         if let data = try? Data(contentsOf: url), !data.isEmpty {
+             guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+-                throw LogosError("config.json isn't valid JSON, so Settings won't overwrite it. Fix it in a text editor first.")
++                throw LogosError("config.json isn't valid JSON, so Logos won't overwrite it. Fix it in a text editor first.")
+             }
+             root = object
+         }
+@@ -27,22 +27,38 @@ enum ConfigFile {
+     }
+ }
+ 
++/// The tabs of the Logos window.
++enum MainTab: Hashable {
++    case config, prompt, dictionary, history
++}
++
+ @MainActor
+ final class SettingsModel: ObservableObject {
++    @Published var tab = MainTab.config
+     @Published var config = Config()
+     @Published var prompt = ""
+     @Published var dictionary = ""
+     @Published var error: String?
++    /// The newest dictations in history.jsonl, newest first.
++    @Published var history: [History.Record] = []
++    /// How many dictations history.jsonl holds, which can be more than `history` lists.
++    @Published var historyTotal = 0
+     /// Tells the app whether a new hotkey is being recorded.
+     var setRecording: (Bool) -> Void = { _ in }
+     private var pendingSaves: [String: Task<Void, Never>] = [:]
+ 
+-    /// Reads all three files again, so edits made elsewhere show up.
++    /// Reads config, the prompt, the dictionary, and history again, so edits
++    /// made elsewhere show up.
+     func reload() {
+         config = ConfigStore.shared.current
+         error = ConfigStore.shared.lastError
+         prompt = (try? String(contentsOf: Paths.prompt, encoding: .utf8)) ?? DefaultPrompt.text
+         dictionary = (try? String(contentsOf: Paths.dictionary, encoding: .utf8)) ?? Vocabulary.defaultText
++        reloadHistory()
++    }
++
++    func reloadHistory() {
++        (history, historyTotal) = History.recent()
+     }
+ 
+     /// A binding to one setting that saves it to config.json shortly after it changes.
+@@ -95,24 +111,25 @@ final class SettingsModel: ObservableObject {
+     }
+ }
+ 
+-struct SettingsView: View {
++struct MainView: View {
+     @ObservedObject var model: SettingsModel
+ 
+     var body: some View {
+-        TabView {
+-            ConfigTab(model: model).tabItem { Label("Config", systemImage: "gearshape") }
++        TabView(selection: $model.tab) {
++            ConfigTab(model: model).tabItem { Label("Config", systemImage: "gearshape") }.tag(MainTab.config)
+             TextFileTab(
+                 text: model.promptText,
+                 help: "The cleanup prompt. {{app}} becomes the app you're dictating into, and {{dictionary}} the words in your dictionary. With {{transcript}}, the whole prompt is sent as one message with the transcript in that spot.",
+                 file: Paths.prompt,
+                 status: nil
+-            ).tabItem { Label("Prompt", systemImage: "text.bubble") }
++            ).tabItem { Label("Prompt", systemImage: "text.bubble") }.tag(MainTab.prompt)
+             TextFileTab(
+                 text: model.dictionaryText,
+                 help: "Words and names to transcribe and spell exactly, one per line. Context chooses their letter case; to say how, add a note after \": \", such as  logos: \"Logos\" for the app, \"logos\" for the command. Lines starting with # are ignored.",
+                 file: Paths.dictionary,
+                 status: "\(Vocabulary.parse(model.dictionary).count) words"
+-            ).tabItem { Label("Dictionary", systemImage: "character.book.closed") }
++            ).tabItem { Label("Dictionary", systemImage: "character.book.closed") }.tag(MainTab.dictionary)
++            HistoryTab(model: model).tabItem { Label("History", systemImage: "clock") }.tag(MainTab.history)
+         }
+         .padding(16)
+         .frame(minWidth: 600, minHeight: 520)
+@@ -440,12 +457,12 @@ private struct TextFileTab: View {
+     }
+ }
+ 
+-/// The Settings window, created the first time it's opened.
++/// Logos's window, with its settings and history, created the first time it's opened.
+ @MainActor
+-final class SettingsWindowController {
++final class MainWindowController {
+     private let model = SettingsModel()
+ 
+-    /// Pauses `hotkey` while Settings records a new one, so pressing the old
++    /// Pauses `hotkey` while the Config tab records a new one, so pressing the old
+     /// hotkey doesn't start a dictation.
+     init(hotkey: HotkeyMonitor) {
+         model.setRecording = { hotkey.isSuspended = $0 }
+@@ -457,11 +474,13 @@ final class SettingsWindowController {
+         model.config[keyPath: keyPath] = ConfigStore.shared.current[keyPath: keyPath]
+     }
+ 
+-    func show() {
++    /// Brings the window forward, on `tab` when one is given.
++    func show(tab: MainTab? = nil) {
+         model.reload()
++        if let tab { model.tab = tab }
+         if window == nil {
+-            let window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(model: model)))
+-            window.title = "Logos Settings"
++            let window = NSWindow(contentViewController: NSHostingController(rootView: MainView(model: model)))
++            window.title = "Logos"
+             window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
+             window.setContentSize(NSSize(width: 640, height: 600))
+             window.isReleasedWhenClosed = false
+@@ -474,8 +493,8 @@ final class SettingsWindowController {
+             self.window = window
+         }
+         // Logos runs without a Dock icon, and macOS can refuse to bring such
+-        // an app forward, which leaves Settings behind the app in front. While
+-        // Settings is open, Logos takes a Dock icon and a place in Cmd-Tab so
++        // an app forward, which leaves the window behind the app in front. While
++        // the window is open, Logos takes a Dock icon and a place in Cmd-Tab so
+         // the window comes to the front and stays easy to find.
+         NSApp.setActivationPolicy(.regular)
+         NSApp.activate()
+diff --git a/Tests/LogosTests/AudioInputTests.swift b/Tests/LogosTests/AudioInputTests.swift
+index f6039b4..93953b4 100644
+--- a/Tests/LogosTests/AudioInputTests.swift
++++ b/Tests/LogosTests/AudioInputTests.swift
+@@ -20,7 +20,7 @@ import Testing
+         #expect(device == mac)
+     }
+ 
+-    // Catches Settings hiding its Bluetooth warning when "System default input"
++    // Catches the Config tab hiding its Bluetooth warning when "System default input"
+     // is chosen and the default input is AirPods.
+     @Test func systemDefaultRecordsFromABluetoothDefaultInput() {
+         let device = AudioInput.recordingDevice(for: AudioInput.systemDefault, among: [mac, airPods], defaultInput: airPods)
+diff --git a/Tests/LogosTests/ConfigFileTests.swift b/Tests/LogosTests/ConfigFileTests.swift
+index 610b6a1..94a7123 100644
+--- a/Tests/LogosTests/ConfigFileTests.swift
++++ b/Tests/LogosTests/ConfigFileTests.swift
+@@ -9,7 +9,7 @@ import Testing
+         try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as! [String: Any]
+     }
+ 
+-    // Catches Settings rewriting the whole file from its own model, which would
++    // Catches the Config tab rewriting the whole file from its own model, which would
+     // drop hand-written settings such as providers and extraBody.
+     @Test func setKeepsEveryOtherKey() throws {
+         defer { try? FileManager.default.removeItem(at: url) }
+@@ -30,7 +30,7 @@ import Testing
+         #expect(try Config.decode(Data(contentsOf: url)).keys["anthropic"] == "sk-test")
+     }
+ 
+-    // Catches Settings replacing a file the user is halfway through editing by hand.
++    // Catches the Config tab replacing a file the user is halfway through editing by hand.
+     @Test func invalidJSONIsLeftAlone() throws {
+         defer { try? FileManager.default.removeItem(at: url) }
+         let broken = #"{"cleanup": {"model": "a/b",}"#
+diff --git a/Tests/LogosTests/HistoryTests.swift b/Tests/LogosTests/HistoryTests.swift
+new file mode 100644
+index 0000000..63f3977
+--- /dev/null
++++ b/Tests/LogosTests/HistoryTests.swift
+@@ -0,0 +1,80 @@
++import Foundation
++import Testing
++@testable import Logos
++
++/// Reading history.jsonl back for the History tab.
++@Suite struct HistoryTests {
++    private func lines(_ lines: String...) -> Data { Data(lines.joined(separator: "\n").utf8) }
++
++    // Catches the tab listing the oldest dictation first.
++    @Test func newestFirst() {
++        let data = lines(#"{"text":"one"}"#, #"{"text":"two"}"#, #"{"text":"three"}"#)
++        let (records, total) = History.recent(in: data)
++        #expect(records.map(\.text) == ["three", "two", "one"])
++        #expect(records.map(\.id) == [2, 1, 0])
++        #expect(total == 3)
++    }
++
++    // Catches a long history listing its oldest dictations, or losing count of the rest.
++    @Test func keepsOnlyTheNewest() {
++        let data = lines(#"{"text":"one"}"#, #"{"text":"two"}"#, #"{"text":"three"}"#)
++        let (records, total) = History.recent(in: data, limit: 2)
++        #expect(records.map(\.text) == ["three", "two"])
++        #expect(total == 3)
++    }
++
++    // Catches one bad line, such as half a line left by a crash, hiding the whole history.
++    @Test func skipsLinesThatArentJSONObjects() {
++        let data = lines(#"{"text":"one"}"#, #"{"text":"tw"#, "[1, 2]", "", #"{"text":"three"}"#, "")
++        #expect(History.recent(in: data).records.map(\.text) == ["three", "one"])
++    }
++
++    // Catches a skipped line counting as a dictation, so one dictation reads "the newest 1 of 2".
++    @Test func skippedLinesDontCount() {
++        let data = lines(#"{"text":"one"}"#, #"{"text":"tw"#)
++        let (records, total) = History.recent(in: data)
++        #expect(records.map(\.text) == ["one"])
++        #expect(total == 1)
++    }
++
++    // Catches a line from an older Logos, without fields added since, being skipped.
++    @Test func missingFieldsReadAsEmpty() throws {
++        let record = try #require(History.recent(in: lines(#"{"raw":"hello"}"#)).records.first)
++        #expect(record.raw == "hello")
++        #expect(record.text == "")
++        #expect(record.time == nil)
++        #expect(record.seconds == nil)
++        #expect(!record.cancelled)
++        #expect(record.copyText == "hello")
++    }
++
++    // Catches a cancelled dictation looking as if it was pasted.
++    @Test func readsTheCancelledFlag() throws {
++        let data = lines(#"{"raw":"hello","text":"","cancelled":true}"#, #"{"text":"hi","cancelled":false}"#)
++        let records = History.recent(in: data).records
++        #expect(records.map(\.cancelled) == [false, true])
++    }
++
++    // Catches the fields Logos writes being read from the wrong keys.
++    @Test func readsAFullLine() throws {
++        let line = #"{"app":"Notes","cleanupModel":"anthropic/claude-haiku-5-5","cleanupSeconds":0.5,"dropped":"Thank you.","droppedReason":"echo","peakDB":-20.5,"raw":"hello there","text":"Hello there.","time":"2026-11-29T18:30:00Z","transcribeSeconds":0.25,"transcriptionModel":"groq/whisper-large-v3-turbo","warning":"No speech detected"}"#
++        let record = try #require(History.recent(in: lines(line)).records.first)
++        #expect(record.app == "Notes")
++        #expect(record.text == "Hello there.")
++        #expect(record.raw == "hello there")
++        #expect(record.dropped == "Thank you.")
++        #expect(record.warning == "No speech detected")
++        #expect(record.transcriptionModel == "groq/whisper-large-v3-turbo")
++        #expect(record.cleanupModel == "anthropic/claude-haiku-5-5")
++        #expect(record.seconds == 0.75)
++        #expect(record.time == ISO8601DateFormatter().date(from: "2026-11-29T18:30:00Z"))
++    }
++
++    // Catches a missing file, before the first dictation, showing anything but an empty list.
++    @Test func missingFileIsEmpty() {
++        let url = FileManager.default.temporaryDirectory.appending(path: "logos-missing-\(UUID().uuidString).jsonl")
++        let (records, total) = History.recent(at: url)
++        #expect(records.isEmpty)
++        #expect(total == 0)
++    }
++}
+diff --git a/Tests/LogosTests/HotkeyTests.swift b/Tests/LogosTests/HotkeyTests.swift
+index b731f5c..2e38562 100644
+--- a/Tests/LogosTests/HotkeyTests.swift
++++ b/Tests/LogosTests/HotkeyTests.swift
+@@ -143,7 +143,7 @@ import Testing
+         #expect(log.events == ["press", "cancel"])
+     }
+ 
+-    // Catches the old hotkey starting a dictation while Settings records a new one.
++    // Catches the old hotkey starting a dictation while the Config tab records a new one.
+     @Test func suspendedMonitorIgnoresEverything() {
+         let log = Log(), monitor = monitor("f13", log)
+         monitor.isSuspended = true
+diff --git a/web/index.html b/web/index.html
+index 40ef166..4a1b1b0 100644
+--- a/web/index.html
++++ b/web/index.html
+@@ -162,9 +162,9 @@ <h1>Dictation for your Mac, on your terms.</h1>
+ 2. Install. Show me what the installer does first: fetch https://logosvoice.dev/install.sh and summarize it in two sentences. Then run `curl -fsSL https://logosvoice.dev/install.sh | bash`. It downloads the latest release's source from GitHub, builds it (a few minutes), installs /Applications/Logos.app, links the `logos` command into ~/.local/bin, and starts the app. If it fails, show me the error and stop.
+ 3. Verify: /Applications/Logos.app exists, `pgrep -x Logos` finds it running, and `~/.local/bin/logos version` prints a version. If ~/.local/bin isn't on my PATH, tell me and offer to add it to my shell profile; only edit the profile if I agree.
+ 4. Permissions (my step). Tell me: when Logos starts, macOS asks for microphone access; click Allow. Then turn on Logos in System Settings → Privacy &amp; Security → Accessibility; you may open that pane for me with `open "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"`. Until it's on, holding Option does nothing; Logos notices the change within a few seconds, with no restart.
+-5. API keys (my step). Explain: transcription starts on Apple's on-device model, which needs no key; cleanup uses an Anthropic model and needs an Anthropic API key. Without one, Logos still pastes the raw transcript and shows "Cleanup failed, pasted raw text: No anthropic key…". For faster, more accurate transcription, Groq's free tier works well. Tell me to create the keys I want at console.anthropic.com and console.groq.com and paste them into Logos myself: click the waveform icon in the menu bar → Settings… → Config → API keys, and choose `groq/whisper-large-v3-turbo` from the Model menu under Transcription if I added a Groq key. Don't handle the keys yourself.
++5. API keys (my step). Explain: transcription starts on Apple's on-device model, which needs no key; cleanup uses an Anthropic model and needs an Anthropic API key. Without one, Logos still pastes the raw transcript and shows "Cleanup failed, pasted raw text: No anthropic key…". For faster, more accurate transcription, Groq's free tier works well. Tell me to create the keys I want at console.anthropic.com and console.groq.com and paste them into Logos myself: click the waveform icon in the menu bar → Open Logos… → Config → API keys, and choose `groq/whisper-large-v3-turbo` from the Model menu under Transcription if I added a Groq key. Don't handle the keys yourself.
+ 6. Test without the microphone: `say -o /tmp/logos-test.wav --data-format=LEI16@16000 "Um, testing Logos dictation"`, then `env -u ANTHROPIC_API_KEY -u GROQ_API_KEY -u OPENAI_API_KEY ~/.local/bin/logos transcribe /tmp/logos-test.wav`, which hides key variables in my shell because the menu-bar app never sees them. It prints the sentence on a `raw:` line and the cleaned-up text on a `clean:` line. Without an Anthropic key it prints that same "Cleanup failed" warning, which is expected if I skipped that key. Any other warning or error usually means a key is wrong; go back to step 5. Then ask me to click into any text field, hold Option, say a sentence, and let go. If the text appears there, we're done. If holding Option does nothing, Accessibility is still off.
+-7. Finish with one short message: what was installed and where, that settings live in ~/.config/logos/ and in Settings… from the menu-bar icon, that `logos update` updates it, and anything I still need to do.</pre>
++7. Finish with one short message: what was installed and where, that settings live in ~/.config/logos/ and in Open Logos… from the menu-bar icon, that `logos update` updates it, and anything I still need to do.</pre>
+     </details>
+   </div>
+   <p class="visually-hidden" id="copy-status" aria-live="polite"></p>
+diff --git a/web/install.md b/web/install.md
+index 7b370e4..be0f72c 100644
+--- a/web/install.md
++++ b/web/install.md
+@@ -6,6 +6,6 @@ Don't use sudo. Don't try to grant macOS permissions yourself: no tccutil, no ed
+ 2. Install. Show me what the installer does first: fetch https://logosvoice.dev/install.sh and summarize it in two sentences. Then run `curl -fsSL https://logosvoice.dev/install.sh | bash`. It downloads the latest release's source from GitHub, builds it (a few minutes), installs /Applications/Logos.app, links the `logos` command into ~/.local/bin, and starts the app. If it fails, show me the error and stop.
+ 3. Verify: /Applications/Logos.app exists, `pgrep -x Logos` finds it running, and `~/.local/bin/logos version` prints a version. If ~/.local/bin isn't on my PATH, tell me and offer to add it to my shell profile; only edit the profile if I agree.
+ 4. Permissions (my step). Tell me: when Logos starts, macOS asks for microphone access; click Allow. Then turn on Logos in System Settings → Privacy & Security → Accessibility; you may open that pane for me with `open "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"`. Until it's on, holding Option does nothing; Logos notices the change within a few seconds, with no restart.
+-5. API keys (my step). Explain: transcription starts on Apple's on-device model, which needs no key; cleanup uses an Anthropic model and needs an Anthropic API key. Without one, Logos still pastes the raw transcript and shows "Cleanup failed, pasted raw text: No anthropic key…". For faster, more accurate transcription, Groq's free tier works well. Tell me to create the keys I want at console.anthropic.com and console.groq.com and paste them into Logos myself: click the waveform icon in the menu bar → Settings… → Config → API keys, and choose `groq/whisper-large-v3-turbo` from the Model menu under Transcription if I added a Groq key. Don't handle the keys yourself.
++5. API keys (my step). Explain: transcription starts on Apple's on-device model, which needs no key; cleanup uses an Anthropic model and needs an Anthropic API key. Without one, Logos still pastes the raw transcript and shows "Cleanup failed, pasted raw text: No anthropic key…". For faster, more accurate transcription, Groq's free tier works well. Tell me to create the keys I want at console.anthropic.com and console.groq.com and paste them into Logos myself: click the waveform icon in the menu bar → Open Logos… → Config → API keys, and choose `groq/whisper-large-v3-turbo` from the Model menu under Transcription if I added a Groq key. Don't handle the keys yourself.
+ 6. Test without the microphone: `say -o /tmp/logos-test.wav --data-format=LEI16@16000 "Um, testing Logos dictation"`, then `env -u ANTHROPIC_API_KEY -u GROQ_API_KEY -u OPENAI_API_KEY ~/.local/bin/logos transcribe /tmp/logos-test.wav`, which hides key variables in my shell because the menu-bar app never sees them. It prints the sentence on a `raw:` line and the cleaned-up text on a `clean:` line. Without an Anthropic key it prints that same "Cleanup failed" warning, which is expected if I skipped that key. Any other warning or error usually means a key is wrong; go back to step 5. Then ask me to click into any text field, hold Option, say a sentence, and let go. If the text appears there, we're done. If holding Option does nothing, Accessibility is still off.
+-7. Finish with one short message: what was installed and where, that settings live in ~/.config/logos/ and in Settings… from the menu-bar icon, that `logos update` updates it, and anything I still need to do.
++7. Finish with one short message: what was installed and where, that settings live in ~/.config/logos/ and in Open Logos… from the menu-bar icon, that `logos update` updates it, and anything I still need to do.

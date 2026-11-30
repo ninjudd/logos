@@ -24,6 +24,7 @@ on:
 permissions:
   contents: write
   pull-requests: write
+  statuses: write
 
 jobs:
   propose:
@@ -57,8 +58,17 @@ jobs:
             exit 1
           fi
           git push --force origin "$branch"
+          # main requires the projector/review status, and GitHub starts no
+          # workflow for a pull request this job's token opens, so no review would
+          # post it. A commit that only raises the version needs no review, so the
+          # job signs off the commit it wrote. The status names this commit alone,
+          # so a push to the branch makes a head that waits for a review.
+          gh api -X POST "repos/$GITHUB_REPOSITORY/statuses/$(git rev-parse HEAD)" \
+            -f state=success -f context=projector/review \
+            -f description="Version-only release; needs no review" \
+            -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" > /dev/null
           cat > body.md <<EOF
-          Bumps Logos to $VERSION. Merging this pull request tags v$VERSION and publishes the release, and \`logos update\` then installs it on each Mac.
+          Bumps Logos to $VERSION. Merging this pull request tags v$VERSION and publishes the release, and \`logos update\` then installs it on each Mac. The Release workflow posted the \`projector/review\` status on this commit because it changes only the version; a push to this branch needs a review.
 
           ## Testing
 

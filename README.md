@@ -28,9 +28,9 @@ To have a coding agent such as Claude Code, Cursor, or Codex do it for you, give
    - **Microphone**, so Logos can record while you hold the key. Click **Allow**.
    - **Accessibility**, so Logos can notice the hotkey in other apps and press ⌘V for you. Open System Settings → Privacy & Security → Accessibility and turn on **Logos**. Until you do, holding Option does nothing, because Logos can't see the key. Logos notices the change within a few seconds, so you don't need to restart it.
 
-4. Add an Anthropic API key for cleanup. Without one, Logos pastes the raw transcript and shows `Cleanup failed, pasted raw text: No anthropic key under "keys" in config.json` after every dictation. To dictate without cleanup and without the message, turn off **Clean up transcripts** under **Cleanup** in **Settings… → Config**.
+4. Add an Anthropic API key for cleanup. Without one, Logos pastes the raw transcript and shows `Cleanup failed, pasted raw text: No anthropic key under "keys" in config.json` after every dictation. To dictate without cleanup and without the message, turn off **Clean up transcripts** under **Cleanup** in **Open Logos… → Config**.
    1. Sign in at [console.anthropic.com](https://console.anthropic.com), open **API Keys**, and create a key. The page shows the key only once, so copy it now.
-   2. Click the waveform icon in the menu bar, choose **Settings…**, and paste the key into **anthropic** under **API keys** on the **Config** tab. Logos saves it as you type.
+   2. Click the waveform icon in the menu bar, choose **Open Logos…**, and paste the key into **anthropic** under **API keys** on the **Config** tab. Logos saves it as you type.
 
 5. Click into any text field, hold Option, say a sentence with an "um" in it, and let go. The cleaned-up text appears where you clicked.
 
@@ -38,7 +38,7 @@ Transcription starts on Apple's on-device speech model, which needs no key and k
 
 ## Choose a speech model
 
-The speech model turns your recording into a raw transcript. Pick it from the **Model** menu under **Transcription** in **Settings… → Config**, or type any `provider/model` name there. The change applies to your next dictation.
+The speech model turns your recording into a raw transcript. Pick it from the **Model** menu under **Transcription** in **Open Logos… → Config**, or type any `provider/model` name there. The change applies to your next dictation.
 
 | Model | Runs | Key | Speed | Hears your dictionary |
 | --- | --- | --- | --- | --- |
@@ -57,7 +57,7 @@ The speech model turns your recording into a raw transcript. Pick it from the **
 ### Set up Groq
 
 1. Sign in at [console.groq.com](https://console.groq.com), open **API Keys**, and create a key. Copy it, because the page shows it only once.
-2. In **Settings… → Config**, paste the key into **groq** under **API keys**.
+2. In **Open Logos… → Config**, paste the key into **groq** under **API keys**.
 3. Under **Transcription**, choose `groq/whisper-large-v3-turbo` from the **Model** menu.
 
 Groq's free tier has no credits to run out. It's rate-limited instead: about 2,000 transcriptions a day, plus caps per minute and on audio per hour. A busy day of dictation uses a small fraction of that. If you hit a limit, Logos shows Groq's error instead of pasting. Switch back to `apple` in the same menu until the limit resets.
@@ -66,22 +66,22 @@ Groq's free tier has no credits to run out. It's rate-limited instead: about 2,0
 
 1. Sign in at [platform.openai.com](https://platform.openai.com). OpenAI bills per minute of audio and has no free tier, so add a payment method and some credit under **Settings → Billing** first.
 2. Open [platform.openai.com/api-keys](https://platform.openai.com/api-keys), create a key, and copy it, because the page shows it only once.
-3. In **Settings… → Config**, paste the key into **openai** under **API keys**.
+3. In **Open Logos… → Config**, paste the key into **openai** under **API keys**.
 4. Under **Transcription**, choose `openai/gpt-transcribe` from the **Model** menu.
 
 ### Set up ElevenLabs
 
 1. Sign in at [elevenlabs.io](https://elevenlabs.io), open **Developers → API Keys**, and create a key with access to **Speech to Text**. Copy it.
-2. In **Settings… → Config**, paste the key into **elevenlabs** under **API keys**.
+2. In **Open Logos… → Config**, paste the key into **elevenlabs** under **API keys**.
 3. Under **Transcription**, choose `elevenlabs/scribe_v3` from the **Model** menu.
 
 ### Compare models on your own voice
 
-**Settings… → History** lists each dictation with its speech model, its transcript before cleanup, and how long it took. Dictate with one model for a while, switch, and compare the two. For more detail, such as `transcribeSeconds` on its own, read `~/.config/logos/history.jsonl`, which holds one line per dictation.
+**Open Logos… → History** lists each dictation with its speech model, its transcript before cleanup, and how long it took. Dictate with one model for a while, switch, and compare the two. For more detail, such as `transcribeSeconds` on its own, read `~/.config/logos/history.jsonl`, which holds one line per dictation.
 
 ## Choose a cleanup model
 
-The cleanup model rewrites the raw transcript with your prompt: it removes filler words, applies your corrections, fixes punctuation, and spells your dictionary's words right. Pick it from the **Model** menu under **Cleanup** in **Settings… → Config**.
+The cleanup model rewrites the raw transcript with your prompt: it removes filler words, applies your corrections, fixes punctuation, and spells your dictionary's words right. Pick it from the **Model** menu under **Cleanup** in **Open Logos… → Config**.
 
 - **`anthropic/claude-opus-5-5`** is the default.
 - **`anthropic/claude-haiku-5-5`** answers faster and costs less, and it handles most dictation well.
@@ -92,7 +92,7 @@ Turn off **Clean up transcripts** to paste the raw transcript. When cleanup fail
 
 ## Teach Logos your words
 
-Logos gets names, product names, and jargon right when they're in your dictionary. Open **Settings… → Dictionary** and add one word or phrase per line:
+Logos gets names, product names, and jargon right when they're in your dictionary. Open **Open Logos… → Dictionary** and add one word or phrase per line:
 
 ```
 Ninjudd
@@ -104,7 +104,7 @@ An entry sets the spelling, not the capitalization: the cleanup model picks the 
 
 ## Use your contacts
 
-Logos can spell the people you mention the way your contacts list them. In **Settings… → Config**, turn on **Use my contacts for names** and allow Contacts access when macOS asks.
+Logos can spell the people you mention the way your contacts list them. In **Open Logos… → Config**, turn on **Use my contacts for names** and allow Contacts access when macOS asks.
 
 Logos reads your contacts on your Mac and keeps up with them, so a contact you add or change works on your next dictation. It matches each transcript against them there, and only the names of the people the transcript seems to mention, at most five, go to the cleanup model:
 
@@ -117,7 +117,7 @@ To have Logos fill in your own email address, turn on **Include my email address
 
 ## Tune the prompt
 
-**Settings… → Prompt** holds the cleanup prompt, which Logos sends to the cleanup model with every dictation. Change it to match how you write: keep your own punctuation habits, format lists a certain way, or leave your phrasing alone. Logos rereads it on every dictation. The [prompt reference](#prompt-reference) lists the placeholders it can use.
+**Open Logos… → Prompt** holds the cleanup prompt, which Logos sends to the cleanup model with every dictation. Change it to match how you write: keep your own punctuation habits, format lists a certain way, or leave your phrasing alone. Logos rereads it on every dictation. The [prompt reference](#prompt-reference) lists the placeholders it can use.
 
 To try a prompt change without dictating, run a recording through it with `logos transcribe`:
 
@@ -130,21 +130,22 @@ It prints the raw and cleaned text and how long the whole run took.
 
 ## Pick the hotkey and the microphone
 
-- **Hotkey.** In **Settings… → Config**, click the hotkey button and press the key you want to hold. A modifier counts when you press and release it alone, such as Right Option or Fn. Any other key works too, alone or with modifiers, such as F13 or ⌃Space. Logos keeps that key from reaching other apps, so pick one you don't otherwise use.
-- **Microphone.** Logos records from your Mac's built-in microphone, even when macOS switches its default input to AirPods, an audio interface, or a display. It never opens another microphone, so your AirPods keep playing at full quality while you dictate. To use another microphone, choose it from the **Microphone** menu. Logos falls back to the built-in microphone while the one you chose isn't connected. Settings warns you when your choice is a Bluetooth microphone, such as AirPods: these lag as they start, so Logos usually misses the beginning of what you say.
+- **Hotkey.** In **Open Logos… → Config**, click the hotkey button and press the key you want to hold. A modifier counts when you press and release it alone, such as Right Option or Fn. Any other key works too, alone or with modifiers, such as F13 or ⌃Space. Logos keeps that key from reaching other apps, so pick one you don't otherwise use.
+- **Microphone.** Logos records from your Mac's built-in microphone, even when macOS switches its default input to AirPods, an audio interface, or a display. It never opens another microphone, so your AirPods keep playing at full quality while you dictate. To use another microphone, choose it from the **Microphone** menu. Logos falls back to the built-in microphone while the one you chose isn't connected. The **Config** tab warns you when your choice is a Bluetooth microphone, such as AirPods: these lag as they start, so Logos usually misses the beginning of what you say.
 
 ## Use it
 
 Hold the hotkey, talk, and let go. Or double-tap the hotkey, talk, and tap it once more.
 
 - **While you hold the key**, a pill at the bottom of the screen shows the frequencies in your voice, low pitches on the left. A spinner follows, labeled "Transcribing…" while Logos turns your speech into text and "Polishing…" while the cleanup model rewrites it.
-- **A double tap**, two taps within half a second, starts a hands-free recording, so you can talk without holding the key. Tap the hotkey once, or click ■ on the pill, to stop, and Logos pastes what you said. To throw the recording away, click the X on the pill or press Esc. A message or a card that covers the pill, such as an earlier dictation's error, gives way to it again when it closes. Other keys and clicks don't end it. Logos starts listening on the first tap, so you can start talking as you tap. To turn double taps off, turn off **Double-tap the hotkey to record hands-free** in **Settings… → Config**, which sets `doubleTapHandsFree` in `config.json`.
+- **A double tap**, two taps within half a second, starts a hands-free recording, so you can talk without holding the key. Tap the hotkey once, or click ■ on the pill, to stop, and Logos pastes what you said. To throw the recording away, click the X on the pill or press Esc. A message or a card that covers the pill, such as an earlier dictation's error, gives way to it again when it closes. Other keys and clicks don't end it. Logos starts listening on the first tap, so you can start talking as you tap. To turn double taps off, turn off **Double-tap the hotkey to record hands-free** in **Open Logos… → Config**, which sets `doubleTapHandsFree` in `config.json`.
 - **A single quick tap** shorter than `minHoldSeconds` is ignored.
 - **A hold with nothing said** shows "No speech detected" and pastes nothing. Logos measures how loud each recording is before it transcribes it, and a recording quieter than `silenceThresholdDB` goes to no model. Given silence, Whisper models can answer with made-up text, often a word from your dictionary.
 - **Pressing another key or clicking** while you hold a modifier hotkey cancels the recording, so the modifier's shortcuts keep working.
 - **With no text field focused**, such as on the desktop, Logos shows the dictation in a card instead of pasting it into nothing. Click the copy icon beside the text, and press Esc or click the X to dismiss the card.
-- **The menu bar icon** has **Settings…**, **Open History**, **Copy Last Dictation**, **Check for Updates…**, **Check for Updates Automatically**, and **Launch at Login**.
-- **Open History** opens **Settings… → History**, which lists your newest 500 dictations, newest first. Each shows what Logos pasted, the transcript before cleanup when cleanup changed it, and any warning. Click the copy icon to copy a dictation, or **Show in Finder** to find `history.jsonl` itself.
+- **The menu bar icon** has **Open Logos…**, **Open History**, **Copy Last Dictation**, **Check for Updates…**, **Check for Updates Automatically**, and **Launch at Login**.
+- **Open Logos…** opens the Logos window, with tabs for **Config**, **Prompt**, **Dictionary**, and **History**. While it's open, Logos shows a Dock icon, which goes away when you close the window.
+- **Open History** opens the Logos window on its **History** tab, which lists your newest 500 dictations, newest first. Each shows what Logos pasted, the transcript before cleanup when cleanup changed it, and any warning. Click the copy icon to copy a dictation, or **Show in Finder** to find `history.jsonl` itself.
 
 ## Update
 
@@ -158,19 +159,19 @@ To check from the app, choose **Check for Updates…** from the menu bar icon. L
 
 While an update installs, the menu shows **Updating to vX.Y.Z** and how far it has got, such as "building 59%". The build takes about a minute. Logos then restarts and says **Updated to Logos X.Y.Z**. If an update fails, Logos says so and points to `~/.config/logos/update.log`, which holds the installer's output.
 
-Logos also checks on its own, at launch and every hour, and asks GitHub at most once a day. When it finds a newer release, the menu shows **Update to vX.Y.Z…**, and `logos transcribe` warns that you're behind. To stop these checks, turn off **Check for Updates Automatically** in the menu, or **Check for updates automatically** in **Settings… → Config**. Both set `checkForUpdates` in `config.json`. Logos reads the setting at each hourly check, so the change needs no restart. **Check for Updates…** works either way.
+Logos also checks on its own, at launch and every hour, and asks GitHub at most once a day. When it finds a newer release, the menu shows **Update to vX.Y.Z…**, and `logos transcribe` warns that you're behind. To stop these checks, turn off **Check for Updates Automatically** in the menu, or **Check for updates automatically** in **Open Logos… → Config**. Both set `checkForUpdates` in `config.json`. Logos reads the setting at each hourly check, so the change needs no restart. **Check for Updates…** works either way.
 
 ## Troubleshooting
 
 - **Nothing happens when you hold the hotkey.** Check that **Logos** is on in System Settings → Privacy & Security → Accessibility. If it is, turn it off and on again.
 - **The text lands on the clipboard instead of in the app.** The same Accessibility permission is missing.
 - **Another app opens when you double-tap Option**, such as the Claude desktop app's Quick Entry. That app is listening for the same key, while the same double tap starts a hands-free recording in Logos. Turn off or change that app's shortcut, choose another Logos hotkey, or turn off **Double-tap the hotkey to record hands-free**.
-- **"No speech detected" on every dictation.** Logos is recording from a device with no microphone attached. Choose **Built-in microphone (recommended)** from the **Microphone** menu in **Settings… → Config**.
+- **"No speech detected" on every dictation.** Logos is recording from a device with no microphone attached. Choose **Built-in microphone (recommended)** from the **Microphone** menu in **Open Logos… → Config**.
 - **"No speech detected" when you spoke softly.** Your recording was quieter than `silenceThresholdDB`, so Logos didn't transcribe it. Each line of `history.jsonl` gives the dictation's `peakDB`, the level of its loudest 50 milliseconds. Speak closer to the microphone, or set `silenceThresholdDB` below the `peakDB` of your soft speech, such as `-55`.
 - **"No speech detected" when you said one word.** A Whisper model gets a hint: your `transcription.prompt`, then your dictionary's words, then "Nothing. …". (`gpt-transcribe` and Scribe get your dictionary as a list of keywords instead, but Logos checks their transcripts the same way.) Given a breath, a click, a keypress, or a voiced "oh", a Whisper model tends to answer by continuing that hint, usually with "…", or with words from the hint, or with a stock phrase such as "Thank you." So Logos drops a server model's transcript in three cases. In the first, Whisper itself marks the transcript's segments as holding no speech. In the second, the transcript is punctuation alone. In the third, the transcript is only a run of the hint's words or a stock phrase, and either the recording's `peakDB` is below `silenceThresholdDB` plus 15, which is -30 by default, or Whisper scores it 0.3 or more for holding no speech. Groq's `whisper-large-v3-turbo` always scores 0, so only the level counts there. A word you said softly can meet that third case. The line in `history.jsonl` then gives the transcript as `dropped`, and `droppedReason` says which case dropped it: `noSpeech` for the first, `echo` for the others. Say the word louder, or with the words around it. Logos checks only server models' transcripts, not those of Apple's on-device models.
-- **The start of each dictation is missing.** Logos is recording from a Bluetooth microphone, such as AirPods, which lags as it starts. Choose **Built-in microphone (recommended)** from the **Microphone** menu in **Settings… → Config**.
+- **The start of each dictation is missing.** Logos is recording from a Bluetooth microphone, such as AirPods, which lags as it starts. Choose **Built-in microphone (recommended)** from the **Microphone** menu in **Open Logos… → Config**.
 - **"The microphone didn't respond."** The audio system was busy, usually because a display or an audio interface was connecting. Dictate again.
-- **"Cleanup failed, pasted raw text."** The message names the cause, usually a missing or mistyped API key. Check the key under **API keys** in **Settings… → Config**.
+- **"Cleanup failed, pasted raw text."** The message names the cause, usually a missing or mistyped API key. Check the key under **API keys** in **Open Logos… → Config**.
 - **A card appears where you expected a paste.** Logos didn't recognize that app's text field. Add the app's bundle ID to `alwaysPasteApps` in `config.json`. `osascript -e 'id of app "Ghostty"'` prints an app's bundle ID.
 - **macOS asks for permissions again after an update.** macOS keeps them only while every build is signed by the same certificate. The build uses your Apple Development or Developer ID certificate when you have one. Otherwise it creates a "Logos Local Signing" certificate once, in its own keychain in `~/Library/Application Support/Logos`, and reuses it. Set `CODESIGN_IDENTITY` to pick a certificate yourself.
 

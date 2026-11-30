@@ -9,7 +9,7 @@ import Testing
         try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as! [String: Any]
     }
 
-    // Catches Settings rewriting the whole file from its own model, which would
+    // Catches the Config tab rewriting the whole file from its own model, which would
     // drop hand-written settings such as providers and extraBody.
     @Test func setKeepsEveryOtherKey() throws {
         defer { try? FileManager.default.removeItem(at: url) }
@@ -30,7 +30,7 @@ import Testing
         #expect(try Config.decode(Data(contentsOf: url)).keys["anthropic"] == "sk-test")
     }
 
-    // Catches Settings replacing a file the user is halfway through editing by hand.
+    // Catches the Config tab replacing a file the user is halfway through editing by hand.
     @Test func invalidJSONIsLeftAlone() throws {
         defer { try? FileManager.default.removeItem(at: url) }
         let broken = #"{"cleanup": {"model": "a/b",}"#

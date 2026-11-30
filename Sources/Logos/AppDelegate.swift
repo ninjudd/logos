@@ -6,7 +6,7 @@ import ServiceManagement
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let overlay = OverlayController()
     private let hotkey = HotkeyMonitor()
-    private lazy var settings = SettingsWindowController(hotkey: hotkey)
+    private lazy var mainWindow = MainWindowController(hotkey: hotkey)
     private var statusItem: NSStatusItem!
 
     private var recorder: Recorder?
@@ -155,7 +155,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             overlay.flash(error.localizedDescription)
             return
         }
-        settings.refresh(\.checkForUpdates)
+        mainWindow.refresh(\.checkForUpdates)
     }
 
     /// Runs the release's installer in the background. It builds the new version,
@@ -270,7 +270,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard microphone.timedOut(id) else { return }
         audioQueue = Self.makeAudioQueue()
         _ = endRecording()
-        overlay.flash("The microphone didn't respond. Try again, or choose another microphone in Settings.")
+        overlay.flash("The microphone didn't respond. Try again, or choose another microphone in Open Logos… → Config.")
         NSLog("Logos: the microphone took more than 3 seconds to start; abandoned it")
     }
 
@@ -525,9 +525,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             menu.addItem(item("Grant Accessibility Access…", #selector(openAccessibility)))
         }
         menu.addItem(.separator())
-        let settingsItem = item("Settings…", #selector(openSettings))
-        settingsItem.keyEquivalent = ","
-        menu.addItem(settingsItem)
+        let open = item("Open Logos…", #selector(openMain))
+        open.keyEquivalent = ","
+        menu.addItem(open)
         menu.addItem(item("Open History", #selector(openHistory)))
         let copy = item("Copy Last Dictation", #selector(copyLast))
         copy.isEnabled = lastText != nil
@@ -553,9 +553,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return item
     }
 
-    @objc private func openSettings() { settings.show() }
+    @objc private func openMain() { mainWindow.show() }
 
-    /// Logos shows this menu bar only while Settings is open. Text fields take
+    /// Logos shows this menu bar only while its window is open. Text fields take
     /// ⌘C, ⌘V, ⌘A, and ⌘Z only from menu items, so it needs an Edit menu.
     private static func mainMenu() -> NSMenu {
         let main = NSMenu()
@@ -580,7 +580,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return main
     }
 
-    @objc private func openHistory() { settings.show(tab: .history) }
+    @objc private func openHistory() { mainWindow.show(tab: .history) }
 
     @objc private func copyLast() {
         guard let lastText else { return }

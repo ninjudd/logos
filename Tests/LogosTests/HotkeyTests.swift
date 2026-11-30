@@ -143,7 +143,7 @@ import Testing
         #expect(log.events == ["press", "cancel"])
     }
 
-    // Catches the old hotkey starting a dictation while Settings records a new one.
+    // Catches the old hotkey starting a dictation while the Config tab records a new one.
     @Test func suspendedMonitorIgnoresEverything() {
         let log = Log(), monitor = monitor("f13", log)
         monitor.isSuspended = true

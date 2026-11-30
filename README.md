@@ -77,7 +77,7 @@ Groq's free tier has no credits to run out. It's rate-limited instead: about 2,0
 
 ### Compare models on your own voice
 
-Each line of `~/.config/logos/history.jsonl` records a dictation's model, its `raw` transcript before cleanup, and `transcribeSeconds`. Dictate with one model for a while, switch, and compare the two in that file.
+**Settings… → History** lists each dictation with its speech model, its transcript before cleanup, and how long it took. Dictate with one model for a while, switch, and compare the two. For more detail, such as `transcribeSeconds` on its own, read `~/.config/logos/history.jsonl`, which holds one line per dictation.
 
 ## Choose a cleanup model
 
@@ -144,6 +144,7 @@ Hold the hotkey, talk, and let go. Or double-tap the hotkey, talk, and tap it on
 - **Pressing another key or clicking** while you hold a modifier hotkey cancels the recording, so the modifier's shortcuts keep working.
 - **With no text field focused**, such as on the desktop, Logos shows the dictation in a card instead of pasting it into nothing. Click the copy icon beside the text, and press Esc or click the X to dismiss the card.
 - **The menu bar icon** has **Settings…**, **Open History**, **Copy Last Dictation**, **Check for Updates…**, **Check for Updates Automatically**, and **Launch at Login**.
+- **Open History** opens **Settings… → History**, which lists your newest 500 dictations, newest first. Each shows what Logos pasted, the transcript before cleanup when cleanup changed it, and any warning. Click the copy icon to copy a dictation, or **Show in Finder** to find `history.jsonl` itself.
 
 ## Update
 
@@ -180,7 +181,7 @@ Logos keeps its files in `~/.config/logos/` and rereads each one when it changes
 - **`config.json`** holds settings and API keys, readable only by you. The **Config** tab writes only the setting you change, so settings you add by hand are kept.
 - **`prompt.md`** is the cleanup prompt.
 - **`dictionary.txt`** is your dictionary.
-- **`history.jsonl`** logs each dictation's raw and cleaned text, models, timings, and loudness, and any transcript that Logos dropped as no speech.
+- **`history.jsonl`** logs each dictation's raw and cleaned text, models, timings, and loudness, and any transcript that Logos dropped as no speech. The **History** tab shows the newest 500.
 - **`context.d/`** holds files other apps write to tell Logos what to listen for.
 
 Models are named `provider/model`, and each provider's key goes under `keys`. You can leave out any setting you don't change:

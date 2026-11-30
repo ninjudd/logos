@@ -580,12 +580,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return main
     }
 
-    @objc private func openHistory() {
-        if !FileManager.default.fileExists(atPath: Paths.history.path) {
-            FileManager.default.createFile(atPath: Paths.history.path, contents: nil, attributes: [.posixPermissions: 0o600])
-        }
-        NSWorkspace.shared.open(Paths.history)
-    }
+    @objc private func openHistory() { settings.show(tab: .history) }
 
     @objc private func copyLast() {
         guard let lastText else { return }

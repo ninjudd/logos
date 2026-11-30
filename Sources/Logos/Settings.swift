@@ -27,12 +27,22 @@ enum ConfigFile {
     }
 }
 
+/// The tabs of the Settings window.
+enum SettingsTab: Hashable {
+    case config, prompt, dictionary, history
+}
+
 @MainActor
 final class SettingsModel: ObservableObject {
+    @Published var tab = SettingsTab.config
     @Published var config = Config()
     @Published var prompt = ""
     @Published var dictionary = ""
     @Published var error: String?
+    /// The newest dictations in history.jsonl, newest first.
+    @Published var history: [History.Record] = []
+    /// How many dictations history.jsonl holds, which can be more than `history` lists.
+    @Published var historyTotal = 0
     /// Tells the app whether a new hotkey is being recorded.
     var setRecording: (Bool) -> Void = { _ in }
     private var pendingSaves: [String: Task<Void, Never>] = [:]
@@ -43,6 +53,11 @@ final class SettingsModel: ObservableObject {
         error = ConfigStore.shared.lastError
         prompt = (try? String(contentsOf: Paths.prompt, encoding: .utf8)) ?? DefaultPrompt.text
         dictionary = (try? String(contentsOf: Paths.dictionary, encoding: .utf8)) ?? Vocabulary.defaultText
+        reloadHistory()
+    }
+
+    func reloadHistory() {
+        (history, historyTotal) = History.recent()
     }
 
     /// A binding to one setting that saves it to config.json shortly after it changes.
@@ -99,20 +114,21 @@ struct SettingsView: View {
     @ObservedObject var model: SettingsModel
 
     var body: some View {
-        TabView {
-            ConfigTab(model: model).tabItem { Label("Config", systemImage: "gearshape") }
+        TabView(selection: $model.tab) {
+            ConfigTab(model: model).tabItem { Label("Config", systemImage: "gearshape") }.tag(SettingsTab.config)
             TextFileTab(
                 text: model.promptText,
                 help: "The cleanup prompt. {{app}} becomes the app you're dictating into, and {{dictionary}} the words in your dictionary. With {{transcript}}, the whole prompt is sent as one message with the transcript in that spot.",
                 file: Paths.prompt,
                 status: nil
-            ).tabItem { Label("Prompt", systemImage: "text.bubble") }
+            ).tabItem { Label("Prompt", systemImage: "text.bubble") }.tag(SettingsTab.prompt)
             TextFileTab(
                 text: model.dictionaryText,
                 help: "Words and names to transcribe and spell exactly, one per line. Context chooses their letter case; to say how, add a note after \": \", such as  logos: \"Logos\" for the app, \"logos\" for the command. Lines starting with # are ignored.",
                 file: Paths.dictionary,
                 status: "\(Vocabulary.parse(model.dictionary).count) words"
-            ).tabItem { Label("Dictionary", systemImage: "character.book.closed") }
+            ).tabItem { Label("Dictionary", systemImage: "character.book.closed") }.tag(SettingsTab.dictionary)
+            HistoryTab(model: model).tabItem { Label("History", systemImage: "clock") }.tag(SettingsTab.history)
         }
         .padding(16)
         .frame(minWidth: 600, minHeight: 520)
@@ -457,8 +473,10 @@ final class SettingsWindowController {
         model.config[keyPath: keyPath] = ConfigStore.shared.current[keyPath: keyPath]
     }
 
-    func show() {
+    /// Brings the window forward, on `tab` when one is given.
+    func show(tab: SettingsTab? = nil) {
         model.reload()
+        if let tab { model.tab = tab }
         if window == nil {
             let window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(model: model)))
             window.title = "Logos Settings"

@@ -1,0 +1,127 @@
+{
+ "version": 1,
+ "name": "ElevenLabs and gpt-transcribe transcription",
+ "project": "",
+ "pr": {
+  "repo": "ninjudd/logos",
+  "number": 43,
+  "title": "Add ElevenLabs Scribe and OpenAI gpt-transcribe for transcription",
+  "head": "f59031b3bfd82274a57533679a92cde11fe52d58",
+  "headRef": "worktree-elevenlabs-transcription",
+  "base": "3f7a2c63b8c2521f52f17c7bb244cd8e10474baf",
+  "baseRef": "main"
+ },
+ "overview": {
+  "summary": [
+   "Logos records your voice, sends the recording to a <i>speech model</i> to get a raw transcript, and can then clean that text up before pasting it. You pick the speech model in <code>transcription.model</code> as <code>provider/model</code>. Until now, every server model went through one request shape: OpenAI's <code>/audio/transcriptions</code> endpoint, with your dictionary folded into a text <code>prompt</code>.",
+   "This pull request adds two models that are more accurate than Groq's Whisper with names and technical words:",
+   "<ul><li><b><code>openai/gpt-transcribe</code></b> uses the same OpenAI endpoint, but it takes the dictionary as a list, <code>keywords[]</code>, and the language as <code>languages[]</code>. It rejects a request that also sends <code>language</code>.</li><li><b><code>elevenlabs/scribe_v3</code></b> is a new built-in provider with its own request to ElevenLabs' <code>/v1/speech-to-text</code>. It authenticates with an <code>xi-api-key</code> header, takes no prompt, and gets the dictionary as repeated <code>keyterms</code> fields.</li></ul>",
+   "The Settings Model menu now offers these two models in place of <code>gpt-4o-transcribe</code> and <code>gpt-4o-mini-transcribe</code>, which OpenAI is retiring. You can still type the old names. Scribe has only been tested against a stub server, because no ElevenLabs key was available."
+  ],
+  "cards": [
+   {
+    "id": "terms",
+    "title": "Terms",
+    "html": "<ul class=\"tight\"><li><b>Dictionary</b>: the words in <code>dictionary.txt</code> that you want the speech model to spell right.</li><li><b>Hint</b>: the text prompt Whisper-style models get: your <code>transcription.prompt</code>, then the dictionary, then \"Nothing. …\".</li><li><b>Echo check</b>: <code>NoSpeech.filter</code>, which drops a transcript that only repeats the hint, a sign that the model answered a breath or a click.</li><li><b>Keyterms</b>: ElevenLabs' name for dictionary entries that bias the transcript.</li></ul>"
+   },
+   {
+    "id": "review",
+    "title": "Review so far",
+    "html": "<p>The first Projector review of <code>f59031b</code> was clean, with no finding threads. It left two README suggestions: mark Scribe's speed as an estimate, and mention ElevenLabs' 20% keyterm surcharge.</p>"
+   }
+  ]
+ },
+ "groups": [
+  {
+   "id": "dispatch",
+   "title": "Choosing a request per API",
+   "kicker": "How a transcription request is built for each provider",
+   "intro": [
+    "<code>Transcriber.transcribe</code> used to refuse any provider whose <code>api</code> wasn't <code>openai</code>. It now switches on <code>api</code>: <code>openai</code> takes the OpenAI-compatible path, <code>elevenlabs</code> takes the new ElevenLabs path, and anything else still throws.",
+    "Inside the OpenAI path, <code>takesKeywords</code> picks the request shape by model name. Models whose names start with <code>gpt-transcribe</code> get your own prompt, the dictionary as <code>keywords[]</code>, and <code>languages[]</code>. Every other model gets the same hint and <code>language</code> as before.",
+    "Both new paths filter the dictionary first, because the API fails the whole request on one bad entry. <code>keywords</code> drops entries containing <code>&lt;</code>, <code>&gt;</code>, or a line break. <code>keyterms</code> applies ElevenLabs' documented limits and keeps the first 100, because a request with more than 100 is billed for at least 20 seconds."
+   ],
+   "checks": [
+    {
+     "kind": "context",
+     "text": "Both new models still go through the echo check with the full hint, even though they don't get the hint as a prompt. A model given the words as keywords can still answer a breath with one of them."
+    }
+   ],
+   "files": [
+    {
+     "path": "Sources/Logos/Transcriber.swift",
+     "note": "The API switch, the <code>gpt-transcribe</code> request branch, the new <code>elevenLabs</code> request, and the <code>detail</code> error fallback in <code>HTTP.json</code>.",
+     "checks": [
+      {
+       "kind": "verify",
+       "line": 194,
+       "text": "The reviewer checked these limits against ElevenLabs' API reference: at most 50 characters and five words per keyterm, none of <code>&lt;&gt;{}[]\\</code>, and a minimum billed duration of 20 seconds above 100 keyterms."
+      },
+      {
+       "kind": "context",
+       "line": 261,
+       "text": "ElevenLabs puts a 401's message at <code>detail.message</code>. A 422 validation error puts a list under <code>detail</code>, which falls back to the raw body."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "config",
+   "title": "Provider and settings",
+   "kicker": "ElevenLabs becomes a built-in provider with a key slot",
+   "intro": [
+    "<code>Config.builtInProviders</code> gains <code>elevenlabs</code> with <code>api: \"elevenlabs\"</code>, and the default <code>keys</code> gain an empty <code>elevenlabs</code> slot. An empty slot falls back to <code>ELEVENLABS_API_KEY</code>, as it does for other providers. Settings adds the provider to its API keys list and swaps the menu's suggested transcription models."
+   ],
+   "files": [
+    {
+     "path": "Sources/Logos/Config.swift",
+     "note": "The built-in <code>elevenlabs</code> provider, its key slot, and updated docstrings."
+    },
+    {
+     "path": "Sources/Logos/Settings.swift",
+     "note": "The Model menu suggestions and the API keys list."
+    }
+   ]
+  },
+  {
+   "id": "tests",
+   "title": "Tests",
+   "kicker": "A stub server that records each request",
+   "intro": [
+    "The stub transcription server now records each request's path, headers, and multipart text fields, not just its <code>response_format</code>. The new <code>TranscriptionAPITests</code> suite uses it to check what each API is sent, and unit-tests the keyword and keyterm filters."
+   ],
+   "files": [
+    {
+     "path": "Tests/LogosTests/StubTranscriptionAPI.swift"
+    },
+    {
+     "path": "Tests/LogosTests/TranscriptionAPITests.swift"
+    }
+   ]
+  },
+  {
+   "id": "docs",
+   "title": "Documentation",
+   "kicker": "README model table, setup steps, and the website",
+   "intro": [
+    "The README replaces the <code>gpt-4o</code> rows with the two new models, adds setup steps for OpenAI and ElevenLabs, and updates the no-speech troubleshooting entry. The website lists ElevenLabs among the supported providers."
+   ],
+   "files": [
+    {
+     "path": "README.md",
+     "checks": [
+      {
+       "kind": "context",
+       "line": 49,
+       "text": "Scribe's \"About 1 second\" is an estimate. The PR says Scribe hasn't been run from Logos yet."
+      }
+     ]
+    },
+    {
+     "path": "web/index.html"
+    }
+   ]
+  }
+ ]
+}

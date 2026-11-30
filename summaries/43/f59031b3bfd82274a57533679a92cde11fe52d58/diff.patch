@@ -1,0 +1,516 @@
+diff --git a/README.md b/README.md
+index 9c36659..0f108bc 100644
+--- a/README.md
++++ b/README.md
+@@ -45,13 +45,14 @@ The speech model turns your recording into a raw transcript. Pick it from the **
+ | `apple` (default) | On your Mac | None | Fast | No |
+ | `apple/dictation` | On your Mac | None | Fast | Yes |
+ | `groq/whisper-large-v3-turbo` | Groq's servers | Groq, free tier | About 0.3 seconds | Yes |
+-| `openai/gpt-4o-transcribe` | OpenAI's servers | OpenAI, paid | About 1–2 seconds | Yes |
+-| `openai/gpt-4o-mini-transcribe` | OpenAI's servers | OpenAI, paid | Faster than `gpt-4o-transcribe` | Yes |
++| `openai/gpt-transcribe` | OpenAI's servers | OpenAI, paid | About 1 second | Yes |
++| `elevenlabs/scribe_v3` | ElevenLabs' servers | ElevenLabs, free tier then paid | About 1 second | Yes |
+ 
+ - **`apple`** keeps your audio on your Mac and works offline. It misses more names and technical words than the server models, and it ignores your dictionary. The first dictation downloads the model for your language.
+ - **`apple/dictation`** is the model behind macOS keyboard dictation. It also runs on your Mac, and it listens for the words in your dictionary.
+-- **`groq/whisper-large-v3-turbo`** is the recommended upgrade. It runs OpenAI's Whisper model on Groq's servers, returns a short dictation in about a third of a second, and spells names better than Apple's models.
+-- **`openai/gpt-4o-transcribe`** is often the most accurate with accents, jargon, and fast speech, and it costs a fraction of a cent per dictation.
++- **`groq/whisper-large-v3-turbo`** is the free upgrade. It runs OpenAI's Whisper model on Groq's servers, returns a short dictation in about a third of a second, and spells names better than Apple's models. It still mishears more words than the two paid models below.
++- **`openai/gpt-transcribe`** is OpenAI's current transcription model, more accurate than Whisper with accents, jargon, and fast speech. It costs $0.0045 a minute of audio, under a tenth of a cent for a typical dictation. Logos sends your dictionary as its `keywords`. It replaces `gpt-4o-transcribe` and `gpt-4o-mini-transcribe`, which OpenAI shuts down on February 26, 2027.
++- **`elevenlabs/scribe_v3`** is ElevenLabs' Scribe, which scores among the most accurate speech models on public benchmarks. Logos sends your dictionary as its keyterms, up to 100 words of at most five words each, and leaves out your `transcription.prompt`, which Scribe doesn't take. The free tier includes a few hours of audio a month.
+ 
+ ### Set up Groq
+ 
+@@ -63,7 +64,16 @@ Groq's free tier has no credits to run out. It's rate-limited instead: about 2,0
+ 
+ ### Set up OpenAI
+ 
+-Create a key at [platform.openai.com](https://platform.openai.com) under **API keys**, paste it into **openai** under **API keys**, and choose an `openai/` model under **Transcription**. OpenAI bills per minute of audio, so add a payment method to your OpenAI account first.
++1. Sign in at [platform.openai.com](https://platform.openai.com). OpenAI bills per minute of audio and has no free tier, so add a payment method and some credit under **Settings → Billing** first.
++2. Open [platform.openai.com/api-keys](https://platform.openai.com/api-keys), create a key, and copy it, because the page shows it only once.
++3. In **Settings… → Config**, paste the key into **openai** under **API keys**.
++4. Under **Transcription**, choose `openai/gpt-transcribe` from the **Model** menu.
++
++### Set up ElevenLabs
++
++1. Sign in at [elevenlabs.io](https://elevenlabs.io), open **Developers → API Keys**, and create a key with access to **Speech to Text**. Copy it.
++2. In **Settings… → Config**, paste the key into **elevenlabs** under **API keys**.
++3. Under **Transcription**, choose `elevenlabs/scribe_v3` from the **Model** menu.
+ 
+ ### Compare models on your own voice
+ 
+@@ -156,7 +166,7 @@ Logos also checks on its own, at launch and every hour, and asks GitHub at most
+ - **Another app opens when you double-tap Option**, such as the Claude desktop app's Quick Entry. That app is listening for the same key, while the same double tap starts a hands-free recording in Logos. Turn off or change that app's shortcut, choose another Logos hotkey, or turn off **Double-tap the hotkey to record hands-free**.
+ - **"No speech detected" on every dictation.** Logos is recording from a device with no microphone attached. Choose **Built-in microphone (recommended)** from the **Microphone** menu in **Settings… → Config**.
+ - **"No speech detected" when you spoke softly.** Your recording was quieter than `silenceThresholdDB`, so Logos didn't transcribe it. Each line of `history.jsonl` gives the dictation's `peakDB`, the level of its loudest 50 milliseconds. Speak closer to the microphone, or set `silenceThresholdDB` below the `peakDB` of your soft speech, such as `-55`.
+-- **"No speech detected" when you said one word.** A server speech model gets a hint: your `transcription.prompt`, then your dictionary's words, then "Nothing. …". Given a breath, a click, a keypress, or a voiced "oh", a Whisper model tends to answer by continuing that hint, usually with "…", or with words from the hint, or with a stock phrase such as "Thank you." So Logos drops a server model's transcript in three cases. In the first, Whisper itself marks the transcript's segments as holding no speech. In the second, the transcript is punctuation alone. In the third, the transcript is only a run of the hint's words or a stock phrase, and either the recording's `peakDB` is below `silenceThresholdDB` plus 15, which is -30 by default, or Whisper scores it 0.3 or more for holding no speech. Groq's `whisper-large-v3-turbo` always scores 0, so only the level counts there. A word you said softly can meet that third case. The line in `history.jsonl` then gives the transcript as `dropped`, and `droppedReason` says which case dropped it: `noSpeech` for the first, `echo` for the others. Say the word louder, or with the words around it. Logos checks only server models' transcripts, not those of Apple's on-device models.
++- **"No speech detected" when you said one word.** A Whisper model gets a hint: your `transcription.prompt`, then your dictionary's words, then "Nothing. …". (`gpt-transcribe` and Scribe get your dictionary as a list of keywords instead, but Logos checks their transcripts the same way.) Given a breath, a click, a keypress, or a voiced "oh", a Whisper model tends to answer by continuing that hint, usually with "…", or with words from the hint, or with a stock phrase such as "Thank you." So Logos drops a server model's transcript in three cases. In the first, Whisper itself marks the transcript's segments as holding no speech. In the second, the transcript is punctuation alone. In the third, the transcript is only a run of the hint's words or a stock phrase, and either the recording's `peakDB` is below `silenceThresholdDB` plus 15, which is -30 by default, or Whisper scores it 0.3 or more for holding no speech. Groq's `whisper-large-v3-turbo` always scores 0, so only the level counts there. A word you said softly can meet that third case. The line in `history.jsonl` then gives the transcript as `dropped`, and `droppedReason` says which case dropped it: `noSpeech` for the first, `echo` for the others. Say the word louder, or with the words around it. Logos checks only server models' transcripts, not those of Apple's on-device models.
+ - **The start of each dictation is missing.** Logos is recording from a Bluetooth microphone, such as AirPods, which lags as it starts. Choose **Built-in microphone (recommended)** from the **Microphone** menu in **Settings… → Config**.
+ - **"The microphone didn't respond."** The audio system was busy, usually because a display or an audio interface was connecting. Dictate again.
+ - **"Cleanup failed, pasted raw text."** The message names the cause, usually a missing or mistyped API key. Check the key under **API keys** in **Settings… → Config**.
+diff --git a/Sources/Logos/Config.swift b/Sources/Logos/Config.swift
+index 5a078cb..09834f5 100644
+--- a/Sources/Logos/Config.swift
++++ b/Sources/Logos/Config.swift
+@@ -8,11 +8,13 @@ import Foundation
+ /// Mac with the key you put under `keys`; there is no Logos server in between.
+ struct Config: Codable {
+     struct Transcription: Codable {
+-        /// "apple" for on-device transcription (no key), or "provider/model" for any
+-        /// provider with an OpenAI-compatible /audio/transcriptions endpoint.
++        /// "apple" for on-device transcription (no key), "elevenlabs/<model>" for
++        /// ElevenLabs Scribe, or "provider/model" for any provider with an
++        /// OpenAI-compatible /audio/transcriptions endpoint.
+         var model = "apple"
+         var locale = "en-US"
+-        /// Vocabulary hint sent to API transcription models.
++        /// Vocabulary hint sent to API transcription models. ElevenLabs takes no
++        /// prompt, so it gets only the dictionary, as keyterms.
+         var prompt = ""
+     }
+ 
+@@ -27,8 +29,9 @@ struct Config: Codable {
+         var extraBody: [String: JSONValue] = [:]
+     }
+ 
+-    /// An API Logos can call. `api` is "anthropic" (Messages API) or "openai"
+-    /// (OpenAI-compatible chat completions and audio transcriptions).
++    /// An API Logos can call. `api` is "anthropic" (Messages API), "openai"
++    /// (OpenAI-compatible chat completions and audio transcriptions), or
++    /// "elevenlabs" (ElevenLabs speech to text, for transcription only).
+     struct Provider: Codable {
+         var api: String
+         var baseURL: String
+@@ -53,7 +56,7 @@ struct Config: Codable {
+     var cleanup = Cleanup()
+     /// API keys by provider name. An empty key falls back to the environment
+     /// variable <PROVIDER>_API_KEY, such as ANTHROPIC_API_KEY.
+-    var keys: [String: String] = ["anthropic": "", "openai": "", "groq": ""]
++    var keys: [String: String] = ["anthropic": "", "openai": "", "groq": "", "elevenlabs": ""]
+     /// Extra providers, or overrides of the built-in ones, by name.
+     var providers: [String: Provider] = [:]
+     /// Append a space after pasted text so consecutive dictations don't run together.
+@@ -89,6 +92,7 @@ struct Config: Codable {
+         "anthropic": Provider(api: "anthropic", baseURL: "https://api.anthropic.com/v1"),
+         "openai": Provider(api: "openai", baseURL: "https://api.openai.com/v1"),
+         "groq": Provider(api: "openai", baseURL: "https://api.groq.com/openai/v1"),
++        "elevenlabs": Provider(api: "elevenlabs", baseURL: "https://api.elevenlabs.io/v1"),
+         "openrouter": Provider(api: "openai", baseURL: "https://openrouter.ai/api/v1"),
+         "ollama": Provider(api: "openai", baseURL: "http://localhost:11434/v1"),
+     ]
+diff --git a/Sources/Logos/Settings.swift b/Sources/Logos/Settings.swift
+index 035f6a8..55d62ee 100644
+--- a/Sources/Logos/Settings.swift
++++ b/Sources/Logos/Settings.swift
+@@ -123,7 +123,7 @@ private struct ConfigTab: View {
+     @ObservedObject var model: SettingsModel
+ 
+     private static let transcriptionModels = [
+-        "apple", "apple/dictation", "openai/gpt-4o-transcribe", "openai/gpt-4o-mini-transcribe",
++        "apple", "apple/dictation", "openai/gpt-transcribe", "elevenlabs/scribe_v3",
+         "groq/whisper-large-v3-turbo",
+     ]
+     private static let cleanupModels = [
+@@ -207,7 +207,7 @@ private struct ConfigTab: View {
+ 
+     /// The common providers, plus any others the config has a key for.
+     private var providers: [String] {
+-        let common = ["anthropic", "openai", "groq", "openrouter"]
++        let common = ["anthropic", "openai", "groq", "elevenlabs", "openrouter"]
+         return common + model.config.keys.keys.filter { !common.contains($0) }.sorted()
+     }
+ }
+diff --git a/Sources/Logos/Transcriber.swift b/Sources/Logos/Transcriber.swift
+index 8ad109a..b522446 100644
+--- a/Sources/Logos/Transcriber.swift
++++ b/Sources/Logos/Transcriber.swift
+@@ -16,11 +16,19 @@ enum Transcriber {
+             return NoSpeech.Transcript(text: text)
+         }
+         let resolved = try config.resolve(settings.model)
+-        guard resolved.api == "openai" else {
+-            throw LogosError("Provider \"\(resolved.provider)\" has no transcription API. Use \"apple\" or an OpenAI-compatible provider.")
+-        }
+         let hint = Vocabulary.transcriptionHint(settings.prompt, words: vocabulary)
+-        let response = try await openAI(audio, model: resolved, settings: settings, hint: hint)
++        let response: NoSpeech.Response
++        switch resolved.api {
++        case "openai":
++            response = try await openAI(audio, model: resolved, settings: settings, hint: hint, vocabulary: vocabulary)
++        case "elevenlabs":
++            response = try await elevenLabs(audio, model: resolved, settings: settings, vocabulary: vocabulary)
++        default:
++            throw LogosError("Provider \"\(resolved.provider)\" has no transcription API. Use \"apple\", \"elevenlabs\", or an OpenAI-compatible provider.")
++        }
++        // A model that gets the words as keywords or keyterms, not in a prompt,
++        // can still answer a breath with one of them, so the echo check gets
++        // the same hint either way.
+         return NoSpeech.filter(response, hint: hint, peakDB: peakDB, silenceThresholdDB: config.silenceThresholdDB)
+     }
+ 
+@@ -116,28 +124,48 @@ enum Transcriber {
+         model.lowercased().contains("whisper")
+     }
+ 
++    /// Whether `model` takes the dictionary as `keywords[]` and the language as
++    /// `languages[]`, as OpenAI's gpt-transcribe does. Such a model gets only
++    /// your own `transcription.prompt` as its prompt, and it rejects a request
++    /// that sends both `language` and `languages`.
++    static func takesKeywords(_ model: String) -> Bool {
++        model.lowercased().hasPrefix("gpt-transcribe")
++    }
++
++    /// The dictionary words OpenAI accepts as keywords: one line each, without
++    /// "<" or ">". A keyword it rejects fails the whole request.
++    static func keywords(_ words: [String]) -> [String] {
++        words.filter { !$0.contains(where: { "<>\r\n".contains($0) }) }
++    }
++
+     private static func openAI(_ audio: URL, model: ResolvedModel, settings: Config.Transcription,
+-                               hint: String) async throws -> NoSpeech.Response {
++                               hint: String, vocabulary: [String]) async throws -> NoSpeech.Response {
+         let data = try Data(contentsOf: audio)
+         if asksForSegments(model.model) {
+             do {
+-                return try await openAI(data, model: model, settings: settings, hint: hint, format: "verbose_json")
++                return try await openAI(data, model: model, settings: settings, hint: hint, vocabulary: vocabulary,
++                                        format: "verbose_json")
+             } catch let error as LogosError where error.status == 400 || error.status == 422 {
+                 // A server without verbose_json rejects the request. A transcript
+                 // without segments is better than none, so ask again for json.
+             }
+         }
+-        return try await openAI(data, model: model, settings: settings, hint: hint, format: "json")
++        return try await openAI(data, model: model, settings: settings, hint: hint, vocabulary: vocabulary, format: "json")
+     }
+ 
+     private static func openAI(_ audio: Data, model: ResolvedModel, settings: Config.Transcription,
+-                               hint: String, format: String) async throws -> NoSpeech.Response {
++                               hint: String, vocabulary: [String], format: String) async throws -> NoSpeech.Response {
+         var form = MultipartForm()
+         form.add("model", model.model)
+         form.add("response_format", format)
+-        if !hint.isEmpty { form.add("prompt", hint) }
+-        if let language = Locale(identifier: settings.locale).language.languageCode?.identifier {
+-            form.add("language", language)
++        let language = Locale(identifier: settings.locale).language.languageCode?.identifier
++        if takesKeywords(model.model) {
++            if !settings.prompt.isEmpty { form.add("prompt", settings.prompt) }
++            for keyword in keywords(vocabulary) { form.add("keywords[]", keyword) }
++            if let language { form.add("languages[]", language) }
++        } else {
++            if !hint.isEmpty { form.add("prompt", hint) }
++            if let language { form.add("language", language) }
+         }
+         form.addFile("file", filename: "audio.wav", contentType: "audio/wav", data: audio)
+ 
+@@ -153,6 +181,50 @@ enum Transcriber {
+         }
+         return response
+     }
++
++    // MARK: ElevenLabs
++
++    /// ElevenLabs bills a request with more than 100 keyterms for at least 20
++    /// seconds, so Logos sends the first 100.
++    static let maxKeyterms = 100
++
++    /// The dictionary words ElevenLabs accepts as keyterms: at most 50
++    /// characters and five words each, without the characters it rejects. A
++    /// keyterm it rejects fails the whole request.
++    static func keyterms(_ words: [String]) -> [String] {
++        Array(words.filter { word in
++            word.count <= 50
++                && word.split(whereSeparator: \.isWhitespace).count <= 5
++                && !word.contains(where: { "<>{}[]\\\r\n".contains($0) })
++        }.prefix(maxKeyterms))
++    }
++
++    /// Scribe, through ElevenLabs' speech-to-text API. It takes no prompt, so
++    /// `transcription.prompt` doesn't reach it; the dictionary goes as keyterms.
++    private static func elevenLabs(_ audio: URL, model: ResolvedModel, settings: Config.Transcription,
++                                   vocabulary: [String]) async throws -> NoSpeech.Response {
++        var form = MultipartForm()
++        form.add("model_id", model.model)
++        if let language = Locale(identifier: settings.locale).language.languageCode?.identifier {
++            form.add("language_code", language)
++        }
++        // Without this, a cough or a laugh comes back as "(cough)" in the text.
++        form.add("tag_audio_events", "false")
++        for keyterm in keyterms(vocabulary) { form.add("keyterms", keyterm) }
++        form.addFile("file", filename: "audio.wav", contentType: "audio/wav", data: try Data(contentsOf: audio))
++
++        var request = URLRequest(url: model.baseURL.appending(path: "speech-to-text"))
++        request.httpMethod = "POST"
++        request.timeoutInterval = 60
++        if !model.apiKey.isEmpty { request.setValue(model.apiKey, forHTTPHeaderField: "xi-api-key") }
++        request.setValue(form.contentType, forHTTPHeaderField: "Content-Type")
++        request.httpBody = form.finish()
++
++        guard let response = NoSpeech.Response(json: try await HTTP.json(request)) else {
++            throw LogosError("Transcription response had no text")
++        }
++        return response
++    }
+ }
+ 
+ struct MultipartForm {
+@@ -185,7 +257,8 @@ enum HTTP {
+         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+         let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+         guard (200..<300).contains(status) else {
+-            let error = json?["error"]
++            // OpenAI-compatible APIs put the error under "error", ElevenLabs under "detail".
++            let error = json?["error"] ?? json?["detail"]
+             let message = (error as? [String: Any])?["message"] as? String
+                 ?? error as? String
+                 ?? String(data: data.prefix(300), encoding: .utf8)
+diff --git a/Tests/LogosTests/StubTranscriptionAPI.swift b/Tests/LogosTests/StubTranscriptionAPI.swift
+index 87fb131..322f344 100644
+--- a/Tests/LogosTests/StubTranscriptionAPI.swift
++++ b/Tests/LogosTests/StubTranscriptionAPI.swift
+@@ -1,12 +1,23 @@
+ import Foundation
+ 
+-/// A fake OpenAI-compatible transcription API for tests, reached through
+-/// URLSession.shared at a host of its own, so tests that run at once don't
+-/// share one. Each request's `response_format` goes to `respond`, which
+-/// returns an HTTP status and a JSON body.
++/// A fake transcription API for tests, reached through URLSession.shared at a
++/// host of its own, so tests that run at once don't share one. Each request's
++/// `response_format` goes to `respond`, which returns an HTTP status and a
++/// JSON body.
+ final class StubTranscriptionAPI {
+     typealias Respond = (_ format: String) -> (status: Int, body: String)
+ 
++    /// A request the stub received: its path, headers, and multipart text
++    /// fields in order. The audio file, a field with a filename, isn't among them.
++    struct Request {
++        var path: String
++        var headers: [String: String]
++        var fields: [(name: String, value: String)]
++
++        func values(_ name: String) -> [String] { fields.filter { $0.name == name }.map(\.value) }
++        func value(_ name: String) -> String? { values(name).first }
++    }
++
+     let host = "\(UUID().uuidString.lowercased()).logos-test.invalid"
+     var baseURL: String { "https://\(host)/v1" }
+ 
+@@ -17,13 +28,16 @@ final class StubTranscriptionAPI {
+     deinit { StubProtocol.unregister(host: host) }
+ 
+     /// The `response_format` of each request, in order.
+-    var formats: [String] { StubProtocol.formats(host: host) }
++    var formats: [String] { requests.map { $0.value("response_format") ?? "" } }
++
++    /// Each request, in order.
++    var requests: [Request] { StubProtocol.requests(host: host) }
+ }
+ 
+ private final class StubProtocol: URLProtocol {
+     private static let lock = NSLock()
+     private static var responders: [String: StubTranscriptionAPI.Respond] = [:]
+-    private static var seen: [String: [String]] = [:]
++    private static var seen: [String: [StubTranscriptionAPI.Request]] = [:]
+     private static let registered: Void = { URLProtocol.registerClass(StubProtocol.self) }()
+ 
+     static func register(host: String, respond: @escaping StubTranscriptionAPI.Respond) {
+@@ -38,7 +52,7 @@ private final class StubProtocol: URLProtocol {
+         }
+     }
+ 
+-    static func formats(host: String) -> [String] { lock.withLock { seen[host] ?? [] } }
++    static func requests(host: String) -> [StubTranscriptionAPI.Request] { lock.withLock { seen[host] ?? [] } }
+ 
+     override class func canInit(with request: URLRequest) -> Bool {
+         guard let host = request.url?.host else { return false }
+@@ -49,9 +63,12 @@ private final class StubProtocol: URLProtocol {
+ 
+     override func startLoading() {
+         let host = request.url?.host ?? ""
+-        let format = Self.field("response_format", in: Self.body(of: request)) ?? ""
++        let received = StubTranscriptionAPI.Request(path: request.url?.path ?? "",
++                                                    headers: request.allHTTPHeaderFields ?? [:],
++                                                    fields: Self.fields(in: Self.body(of: request)))
++        let format = received.value("response_format") ?? ""
+         let respond = Self.lock.withLock { () -> StubTranscriptionAPI.Respond? in
+-            Self.seen[host, default: []].append(format)
++            Self.seen[host, default: []].append(received)
+             return Self.responders[host]
+         }
+         let (status, body) = respond?(format) ?? (500, "{}")
+@@ -80,11 +97,23 @@ private final class StubProtocol: URLProtocol {
+         return data
+     }
+ 
+-    /// The value of a multipart form's text field `name`.
+-    private static func field(_ name: String, in body: Data) -> String? {
+-        let marker = Data("name=\"\(name)\"\r\n\r\n".utf8)
+-        guard let start = body.range(of: marker)?.upperBound,
+-              let end = body.range(of: Data("\r\n".utf8), in: start..<body.endIndex)?.lowerBound else { return nil }
+-        return String(data: body[start..<end], encoding: .utf8)
++    /// A multipart form's text fields, in order. A file field's header names a
++    /// filename after the field name, so the header doesn't end there and the
++    /// field is skipped.
++    private static func fields(in body: Data) -> [(name: String, value: String)] {
++        let open = Data("name=\"".utf8), close = Data("\"\r\n\r\n".utf8), lineEnd = Data("\r\n".utf8)
++        var fields: [(name: String, value: String)] = []
++        var cursor = body.startIndex
++        while let nameStart = body.range(of: open, in: cursor..<body.endIndex)?.upperBound {
++            cursor = nameStart
++            guard let quote = body.range(of: Data("\"".utf8), in: nameStart..<body.endIndex)?.lowerBound,
++                  body[quote...].starts(with: close) else { continue }
++            let valueStart = quote + close.count
++            guard let end = body.range(of: lineEnd, in: valueStart..<body.endIndex)?.lowerBound else { break }
++            fields.append((String(decoding: body[nameStart..<quote], as: UTF8.self),
++                           String(decoding: body[valueStart..<end], as: UTF8.self)))
++            cursor = end
++        }
++        return fields
+     }
+ }
+diff --git a/Tests/LogosTests/TranscriptionAPITests.swift b/Tests/LogosTests/TranscriptionAPITests.swift
+new file mode 100644
+index 0000000..3998d0d
+--- /dev/null
++++ b/Tests/LogosTests/TranscriptionAPITests.swift
+@@ -0,0 +1,125 @@
++import Foundation
++import Testing
++@testable import Logos
++
++/// What each transcription API is sent, checked at a stub server.
++@Suite struct TranscriptionAPITests {
++    private let vocabulary = ["Logos", "Zanzibar"].map { Vocabulary.Entry(term: $0) }
++
++    private func config(_ api: StubTranscriptionAPI, kind: String, model: String, key: String = "test-key") -> Config {
++        var config = Config()
++        config.providers["stub"] = Config.Provider(api: kind, baseURL: api.baseURL)
++        config.keys["stub"] = key
++        config.transcription.model = "stub/\(model)"
++        config.cleanup.enabled = false
++        config.saveHistory = false
++        return config
++    }
++
++    private func run(_ config: Config) async throws -> Pipeline.Outcome {
++        let url = try TestAudio.speech("hello there")
++        defer { try? FileManager.default.removeItem(at: url) }
++        return try await Pipeline.run(audio: url, config: config, prompt: "", vocabulary: vocabulary, app: "Test")
++    }
++
++    // Catches gpt-transcribe being sent `language`, which it rejects alongside
++    // `languages`, or getting the dictionary only inside the prompt.
++    @Test func gptTranscribeGetsKeywordsAndLanguages() async throws {
++        let api = StubTranscriptionAPI { _ in (200, #"{"text":"Hello there.","languages":[{"code":"en"}]}"#) }
++        var config = config(api, kind: "openai", model: "gpt-transcribe")
++        config.transcription.prompt = "A software engineer dictating."
++        let outcome = try await run(config)
++        let request = try #require(api.requests.only)
++        #expect(request.path == "/v1/audio/transcriptions")
++        #expect(request.headers["Authorization"] == "Bearer test-key")
++        #expect(request.values("keywords[]") == ["Logos", "Zanzibar"])
++        #expect(request.values("languages[]") == ["en"])
++        #expect(request.value("language") == nil)
++        #expect(request.value("prompt") == "A software engineer dictating.")
++        #expect(request.value("response_format") == "json")
++        #expect(outcome.raw == "Hello there.")
++    }
++
++    // Catches the older models losing the dictionary hint or the language.
++    @Test func gpt4oTranscribeStillGetsThePromptHint() async throws {
++        let api = StubTranscriptionAPI { _ in (200, #"{"text":"Hello there."}"#) }
++        _ = try await run(config(api, kind: "openai", model: "gpt-4o-transcribe"))
++        let request = try #require(api.requests.only)
++        #expect(request.value("prompt") == "Vocabulary: Logos, Zanzibar. Nothing. …")
++        #expect(request.value("language") == "en")
++        #expect(request.values("keywords[]").isEmpty)
++        #expect(request.values("languages[]").isEmpty)
++    }
++
++    @Test func onlyGPTTranscribeTakesKeywords() {
++        #expect(Transcriber.takesKeywords("gpt-transcribe"))
++        #expect(Transcriber.takesKeywords("gpt-transcribe-2026-07-28"))
++        for model in ["gpt-4o-transcribe", "gpt-4o-mini-transcribe", "whisper-large-v3-turbo", "whisper-1"] {
++            #expect(!Transcriber.takesKeywords(model), "\(model)")
++        }
++    }
++
++    // Catches a dictionary entry that OpenAI rejects failing every dictation.
++    @Test func keywordsDropWhatOpenAIRejects() {
++        #expect(Transcriber.keywords(["Logos", "<tag>", "a > b", "fine one"]) == ["Logos", "fine one"])
++    }
++
++    // Catches the ElevenLabs request going to the wrong path, with the wrong
++    // auth header, or without the dictionary.
++    @Test func elevenLabsGetsItsOwnRequest() async throws {
++        let api = StubTranscriptionAPI { _ in
++            (200, #"{"language_code":"en","language_probability":0.98,"text":"Hello there.","words":[]}"#)
++        }
++        var config = config(api, kind: "elevenlabs", model: "scribe_v3")
++        config.transcription.prompt = "Not sent: Scribe takes no prompt."
++        let outcome = try await run(config)
++        let request = try #require(api.requests.only)
++        #expect(request.path == "/v1/speech-to-text")
++        #expect(request.headers["xi-api-key"] == "test-key")
++        #expect(request.headers["Authorization"] == nil)
++        #expect(request.value("model_id") == "scribe_v3")
++        #expect(request.value("language_code") == "en")
++        #expect(request.value("tag_audio_events") == "false")
++        #expect(request.values("keyterms") == ["Logos", "Zanzibar"])
++        #expect(request.value("prompt") == nil)
++        #expect(outcome.raw == "Hello there.")
++    }
++
++    // Catches ElevenLabs' error message, which it puts under "detail", being
++    // replaced by the raw body.
++    @Test func elevenLabsErrorShowsItsMessage() async throws {
++        let api = StubTranscriptionAPI { _ in
++            (401, #"{"detail":{"status":"invalid_api_key","message":"Invalid API key"}}"#)
++        }
++        do {
++            _ = try await run(config(api, kind: "elevenlabs", model: "scribe_v3"))
++            Issue.record("expected an error")
++        } catch let error as LogosError {
++            #expect(error.message == "HTTP 401: Invalid API key")
++        }
++    }
++
++    // Catches a keyterm ElevenLabs rejects failing every dictation, and a long
++    // dictionary raising each request's billed length to 20 seconds.
++    @Test func keytermsKeepWithinElevenLabsLimits() {
++        let long = String(repeating: "x", count: 51)
++        #expect(Transcriber.keyterms(["Logos", long, "one two three four five six", "[tag]", "a\\b", "one two"])
++                == ["Logos", "one two"])
++        let many = (1...150).map { "word\($0)" }
++        #expect(Transcriber.keyterms(many) == Array(many.prefix(100)))
++    }
++
++    @Test func elevenLabsIsBuiltIn() throws {
++        var config = Config()
++        config.keys["elevenlabs"] = "sk_test"
++        let model = try config.resolve("elevenlabs/scribe_v3")
++        #expect(model.api == "elevenlabs")
++        #expect(model.baseURL.absoluteString == "https://api.elevenlabs.io/v1")
++        #expect(model.apiKey == "sk_test")
++    }
++}
++
++private extension Array {
++    /// The one element, or nil when there are none or several.
++    var only: Element? { count == 1 ? first : nil }
++}
+diff --git a/web/index.html b/web/index.html
+index 8e06940..40ef166 100644
+--- a/web/index.html
++++ b/web/index.html
+@@ -178,7 +178,7 @@ <h3>Your prompt</h3>
+     </div>
+     <div class="feature">
+       <h3>Your models</h3>
+-      <p>Pick each model with one line, such as <code>anthropic/claude-haiku-5-5</code> or <code>groq/whisper-large-v3-turbo</code>. OpenAI, Groq, OpenRouter, and Ollama work too.</p>
++      <p>Pick each model with one line, such as <code>anthropic/claude-haiku-5-5</code> or <code>groq/whisper-large-v3-turbo</code>. OpenAI, Groq, ElevenLabs, OpenRouter, and Ollama work too.</p>
+     </div>
+     <div class="feature">
+       <h3>No server</h3>

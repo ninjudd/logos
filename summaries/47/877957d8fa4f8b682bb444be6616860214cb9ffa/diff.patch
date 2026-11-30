@@ -1,0 +1,754 @@
+diff --git a/README.md b/README.md
+index e4d60cc..211ebd7 100644
+--- a/README.md
++++ b/README.md
+@@ -138,6 +138,7 @@ It prints the raw and cleaned text and how long the whole run took.
+ Hold the hotkey, talk, and let go. Or double-tap the hotkey, talk, and tap it once more.
+ 
+ - **While you hold the key**, a pill at the bottom of the screen shows the frequencies in your voice, low pitches on the left. A spinner follows, labeled "Transcribing…" while Logos turns your speech into text and "Polishing…" while the cleanup model rewrites it.
++- **To cancel a dictation** after you let go, press Esc or click the X on the spinner. Logos stops the request, pastes nothing, and keeps Esc from reaching the app you're typing in. If you dictated again before the first one finished, Esc cancels both. History still records the cancelled dictation, with `"cancelled": true`.
+ - **A double tap**, two taps within half a second, starts a hands-free recording, so you can talk without holding the key. Tap the hotkey once, or click ■ on the pill, to stop, and Logos pastes what you said. To throw the recording away, click the X on the pill or press Esc. A message or a card that covers the pill, such as an earlier dictation's error, gives way to it again when it closes. Other keys and clicks don't end it. Logos starts listening on the first tap, so you can start talking as you tap. To turn double taps off, turn off **Double-tap the hotkey to record hands-free** in **Settings… → Config**, which sets `doubleTapHandsFree` in `config.json`.
+ - **A single quick tap** shorter than `minHoldSeconds` is ignored.
+ - **A hold with nothing said** shows "No speech detected" and pastes nothing. Logos measures how loud each recording is before it transcribes it, and a recording quieter than `silenceThresholdDB` goes to no model. Given silence, Whisper models can answer with made-up text, often a word from your dictionary.
+@@ -180,7 +181,7 @@ Logos keeps its files in `~/.config/logos/` and rereads each one when it changes
+ - **`config.json`** holds settings and API keys, readable only by you. The **Config** tab writes only the setting you change, so settings you add by hand are kept.
+ - **`prompt.md`** is the cleanup prompt.
+ - **`dictionary.txt`** is your dictionary.
+-- **`history.jsonl`** logs each dictation's raw and cleaned text, models, timings, and loudness, and any transcript that Logos dropped as no speech.
++- **`history.jsonl`** logs each dictation's raw and cleaned text, models, timings, and loudness, and any transcript that Logos dropped as no speech. A dictation you cancelled has `"cancelled": true` and whatever text Logos had by then: `raw` is empty if you cancelled during "Transcribing…", and `text` is empty if you cancelled during "Polishing…".
+ - **`context.d/`** holds files other apps write to tell Logos what to listen for.
+ 
+ Models are named `provider/model`, and each provider's key goes under `keys`. You can leave out any setting you don't change:
+diff --git a/Sources/Logos/AppDelegate.swift b/Sources/Logos/AppDelegate.swift
+index 32979aa..d145854 100644
+--- a/Sources/Logos/AppDelegate.swift
++++ b/Sources/Logos/AppDelegate.swift
+@@ -24,9 +24,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
+     private var overlayShown = false
+     private var meterTimer: Timer?
+ 
+-    /// Dictations still being transcribed or cleaned up. Each one pastes only after
+-    /// the one before it, so text lands in the order you spoke it.
+-    private var pending = 0
++    /// Dictations still being transcribed or cleaned up, keyed by a count that
++    /// rises as each starts. Each one pastes only after the one before it, so
++    /// text lands in the order you spoke it.
++    private var dictations: [Int: Task<Void, Never>] = [:]
++    private var dictationCount = 0
+     private var stageLabel = "Transcribing…"
+     private var chain: Task<Void, Never>?
+     private var lastText: String?
+@@ -49,10 +51,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
+ 
+         // A message or card covers the pill or spinner while it shows; bring it back after.
+         overlay.onDismiss = { [weak self] in MainActor.assumeIsolated { self?.refreshOverlay() } }
++        overlay.cancelProcessing = { [weak self] in MainActor.assumeIsolated { self?.cancelDictations() } }
+         hotkey.hotkey = { ConfigStore.shared.current.hotkey }
+         hotkey.onPress = { [weak self] in MainActor.assumeIsolated { self?.hotkeyPressed() } }
+         hotkey.onRelease = { [weak self] in MainActor.assumeIsolated { self?.hotkeyReleased() } }
+         hotkey.onCancel = { [weak self] in MainActor.assumeIsolated { self?.hotkeyInterrupted() } }
++        hotkey.swallowsEscape = { [weak self] in
++            MainActor.assumeIsolated { self.map { $0.gesture.isHandsFree || $0.canCancelDictations } ?? false }
++        }
+         hotkey.onKeyDown = { [weak self] keyCode in
+             MainActor.assumeIsolated {
+                 guard let self, keyCode == Keys.escape else { return }
+@@ -62,6 +68,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
+                     self.refreshOverlay()
+                 } else if self.gesture.isHandsFree {
+                     self.cancelRecording()
++                } else if self.canCancelDictations {
++                    self.cancelDictations()
+                 }
+             }
+         }
+@@ -320,7 +328,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
+         gesture.end()
+         secondTapTimer?.cancel()
+         secondTapTimer = nil
+-        hotkey.swallowsEscape = false
+         overlay.handsFreeButtons = nil
+         return r
+     }
+@@ -368,7 +375,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
+ 
+     /// The hotkey was double-tapped, so the recording goes on until the next tap.
+     private func goHandsFree() {
+-        hotkey.swallowsEscape = true
+         overlay.handsFreeButtons = HandsFreeButtons(
+             stop: { [weak self] in MainActor.assumeIsolated { self?.stopHandsFree() } },
+             cancel: { [weak self] in MainActor.assumeIsolated { self?.cancelRecording() } })
+@@ -404,11 +410,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
+         context.hints = provided.hints
+         let vocabulary = Vocabulary.merge(ConfigStore.shared.dictionary, provided.words)
+         let previous = chain
+-        pending += 1
++        dictationCount += 1
++        let id = dictationCount
+         stageLabel = "Transcribing…"
+-        refreshOverlay()
+ 
+-        chain = Task { @MainActor [weak self] in
++        let dictation = Task { @MainActor [weak self] in
+             let stopped = await self?.stop(r) ?? false
+             let result: Result<Pipeline.Outcome, Error>
+             if stopped {
+@@ -416,8 +422,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
+                     result = .success(try await Pipeline.run(audio: audio, config: config, prompt: prompt,
+                                                              vocabulary: vocabulary, app: app, context: context) { stage in
+                         Task { @MainActor in
+-                            self?.stageLabel = stage
+-                            self?.refreshOverlay()
++                            guard let self, self.dictations[id] != nil else { return }
++                            self.stageLabel = stage
++                            self.refreshOverlay()
+                         }
+                     })
+                 } catch {
+@@ -429,12 +436,48 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
+             }
+             try? FileManager.default.removeItem(at: audio)
+             await previous?.value
+-            self?.deliver(result, config: config)
++            self?.settle(id, result, cancelled: Task.isCancelled, config: config)
++        }
++        dictations[id] = dictation
++        chain = dictation
++        refreshOverlay()
++    }
++
++    /// Whether Esc cancels the dictations in progress. It does only while their
++    /// pill shows, so Esc never drops a dictation hidden behind a message or a
++    /// new recording.
++    private var canCancelDictations: Bool {
++        !dictations.isEmpty && recorder == nil && !microphone.isStarting && overlay.isShowingProcessing
++    }
++
++    /// Drops every dictation still being transcribed or cleaned up, so none of
++    /// them pastes. Their requests stop where they can, and the pill goes at once.
++    private func cancelDictations() {
++        let cancelled = dictations.values
++        dictations = [:]
++        for dictation in cancelled { dictation.cancel() }
++        refreshOverlay()
++    }
++
++    /// Writes the dictation's history line and pastes it, unless it was cancelled.
++    private func settle(_ id: Int, _ result: Result<Pipeline.Outcome, Error>, cancelled: Bool, config: Config) {
++        dictations[id] = nil
++        var history: History.Entry?
++        switch result {
++        case .success(let outcome): history = outcome.history
++        case .failure(let error as Pipeline.Cancelled): history = error.history
++        case .failure: break
++        }
++        if cancelled { history?.cancel() }
++        if let history { History.append(history) }
++        if cancelled {
++            refreshOverlay()
++            return
+         }
++        deliver(result, config: config)
+     }
+ 
+     private func deliver(_ result: Result<Pipeline.Outcome, Error>, config: Config) {
+-        pending -= 1
+         switch result {
+         case .failure(let error):
+             overlay.flash(error.localizedDescription)
+@@ -470,7 +513,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
+         guard !overlay.isHoldingContent else { return }
+         if (recorder != nil || gesture.isHandsFree) && overlayShown {
+             overlay.show(.recording)
+-        } else if pending > 0 {
++        } else if !dictations.isEmpty {
+             overlay.show(.processing(stageLabel))
+         } else {
+             overlay.hide()
+diff --git a/Sources/Logos/HotkeyMonitor.swift b/Sources/Logos/HotkeyMonitor.swift
+index 9752d4e..30f0588 100644
+--- a/Sources/Logos/HotkeyMonitor.swift
++++ b/Sources/Logos/HotkeyMonitor.swift
+@@ -17,9 +17,10 @@ final class HotkeyMonitor {
+     var hotkey: () -> Hotkey = { .option }
+     /// While Settings records a new hotkey, every key goes to Settings instead.
+     var isSuspended = false
+-    /// While a hands-free recording runs, Esc cancels it, so the monitor
+-    /// swallows Esc instead of letting it reach the app you're dictating into.
+-    var swallowsEscape = false
++    /// Whether Esc cancels something now, such as a hands-free recording or a
++    /// dictation being transcribed. The monitor then swallows Esc instead of
++    /// letting it reach the app you're dictating into.
++    var swallowsEscape: () -> Bool = { false }
+     /// Runs the callbacks after the tap has returned. The tap sits in front of
+     /// every key press on the Mac, so it decides what to swallow on the spot and
+     /// leaves slow work, such as starting the microphone, to run afterwards.
+@@ -70,7 +71,7 @@ final class HotkeyMonitor {
+         }
+         if event.getIntegerValueField(.eventSourceUserData) == Paster.marker || isSuspended { return false }
+         let hotkey = hotkey()
+-        if swallowsEscape, type == .keyDown, event.getIntegerValueField(.keyboardEventKeycode) == Keys.escape,
++        if type == .keyDown, event.getIntegerValueField(.keyboardEventKeycode) == Keys.escape, swallowsEscape(),
+            !isHotkey(hotkey, escape: event) {
+             keyDown(Keys.escape)
+             return true
+diff --git a/Sources/Logos/Overlay.swift b/Sources/Logos/Overlay.swift
+index 44d83be..e4afb20 100644
+--- a/Sources/Logos/Overlay.swift
++++ b/Sources/Logos/Overlay.swift
+@@ -28,6 +28,8 @@ final class OverlayModel: ObservableObject {
+     var close: () -> Void = {}
+     /// Set during a hands-free recording, whose pill shows a stop button and an X.
+     @Published var handsFree: HandsFreeButtons?
++    /// What the processing pill's X runs to cancel the dictations being transcribed or cleaned up. The pill shows the X while it is set.
++    @Published var cancelProcessing: (() -> Void)?
+ 
+     /// Per-frame decay at 30 frames a second: a bar falls to a tenth of its height
+     /// in about half a second once its frequency goes quiet.
+@@ -83,13 +85,16 @@ struct OverlayView: View {
+                 }
+             case .processing(let label):
+                 ProgressView().controlSize(.small).tint(.white)
+-                Text(label)
++                Text(label).fixedSize()
++                if let cancel = model.cancelProcessing {
++                    pillButton("xmark.circle.fill", help: "Cancel", label: "Cancel dictation", action: cancel)
++                }
+             case .message(let text):
+                 Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.yellow)
+-                Text(text).lineLimit(2)
++                Text(text).lineLimit(1).truncationMode(.middle)
+             case .confirmation(let text):
+                 Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+-                Text(text)
++                Text(text).lineLimit(1).truncationMode(.middle)
+             case .result:
+                 EmptyView()
+             }
+@@ -157,14 +162,17 @@ private final class ClickThroughHostingView<Content: View>: NSHostingView<Conten
+ }
+ 
+ /// A small pill near the bottom of the screen that never takes focus. It ignores
+-/// the mouse, except while it shows a result card to copy from or a hands-free
+-/// recording pill with a stop button to end it and an X to cancel it.
++/// the mouse, except while it shows a result card to copy from, a hands-free
++/// recording pill with a stop button to end it and an X to cancel it, or a
++/// processing pill with an X to cancel the dictation.
+ final class OverlayController {
+     static let resultFontSize: CGFloat = 13
+     static let resultPadding: CGFloat = 14
+     static let resultIconSize: CGFloat = 20
+     static let resultIconGap: CGFloat = 8
+     private static let pillSize = NSSize(width: 460, height: 60)
++    /// The least room the panel leaves at each side of the screen.
++    private static let screenMargin: CGFloat = 20
+     private static let resultWidth: CGFloat = 440
+     private static let resultMaxTextHeight: CGFloat = 160
+     /// The card's header row and the gap below it.
+@@ -218,16 +226,30 @@ final class OverlayController {
+         return false
+     }
+ 
++    var isShowingProcessing: Bool {
++        if panel.isVisible, case .processing = model.phase { return true }
++        return false
++    }
++
+     /// The window the overlay shows in now. Tests use it to check that showing
+     /// after a hide brings up a new one.
+     var window: NSWindow { panel }
+ 
+     /// While set, the recording pill shows a stop button and an X, and takes
+-    /// clicks so they can be pressed. Other pills ignore the mouse.
++    /// clicks so they can be pressed.
+     var handsFreeButtons: HandsFreeButtons? {
+         didSet {
+             model.handsFree = handsFreeButtons
+-            if model.phase == .recording { fitPillToClicks() }
++            if model.phase == .recording { fitPanel() }
++        }
++    }
++
++    /// While set, the processing pill shows an X that runs it, and takes clicks
++    /// so it can be pressed.
++    var cancelProcessing: (() -> Void)? {
++        didSet {
++            model.cancelProcessing = cancelProcessing
++            if case .processing = model.phase { fitPanel() }
+         }
+     }
+ 
+@@ -235,14 +257,28 @@ final class OverlayController {
+     /// show what's still going on, such as a recording or a dictation in progress.
+     var onDismiss: () -> Void = {}
+ 
+-    /// A window that takes clicks takes them across its whole frame, its clear
+-    /// parts too, so while the pill takes clicks for its buttons the panel
+-    /// shrinks to the pill, and clicks beside it still reach the app behind.
+-    private func fitPillToClicks() {
+-        let takesClicks = model.phase == .recording && handsFreeButtons != nil
++    /// Sizes the panel to the pill, with its text on one line. A window that
++    /// takes clicks takes them across its whole frame, its clear parts too, so
++    /// while the pill takes clicks for its buttons the panel shrinks to the
++    /// pill, and clicks beside it still reach the app behind. Otherwise the
++    /// panel is at least `pillSize`, and grows for longer text up to the
++    /// screen's width, where the text is cut short in the middle.
++    private func fitPanel() {
++        let takesClicks: Bool
++        switch model.phase {
++        case .recording: takesClicks = handsFreeButtons != nil
++        case .processing: takesClicks = cancelProcessing != nil
++        case .message, .confirmation, .result: takesClicks = false
++        }
+         panel.ignoresMouseEvents = !takesClicks
+-        let size = takesClicks ? Self.evenPoints(NSHostingView(rootView: OverlayView(model: model)).fittingSize)
+-                               : Self.pillSize
++        // Fixed size measures the text on one line, where a plain fitting size
++        // can wrap it. A view outside a window lays text out at 1x, which on a
++        // Retina screen can come up half a point short, so it gets the panel's scale.
++        let measure = OverlayView(model: model).fixedSize().environment(\.displayScale, panel.backingScaleFactor)
++        let pill = Self.evenPoints(NSHostingView(rootView: measure).fittingSize)
++        let screen = (panel.screen ?? NSScreen.main)?.visibleFrame.width ?? .greatestFiniteMagnitude
++        var size = takesClicks ? pill : NSSize(width: max(pill.width, Self.pillSize.width), height: Self.pillSize.height)
++        size.width = min(size.width, screen - 2 * Self.screenMargin)
+         let frame = panel.frame
+         guard frame.size != size else { return }
+         panel.setFrame(NSRect(x: frame.midX - size.width / 2, y: frame.midY - size.height / 2,
+@@ -270,7 +306,7 @@ final class OverlayController {
+             panel.orderFrontRegardless()
+         }
+         // After renewPanel, which makes a pill-sized panel that ignores the mouse.
+-        fitPillToClicks()
++        fitPanel()
+     }
+ 
+     /// Shows text that had nowhere to be pasted, with buttons to copy or close it.
+diff --git a/Sources/Logos/Pipeline.swift b/Sources/Logos/Pipeline.swift
+index 30bcf1f..f3c929f 100644
+--- a/Sources/Logos/Pipeline.swift
++++ b/Sources/Logos/Pipeline.swift
+@@ -9,65 +9,134 @@ enum Pipeline {
+         var warning: String?
+         /// What the speech model returned that NoSpeech kept out of `raw`.
+         var dropped: NoSpeech.Dropped?
++        /// The dictation's line for `history.jsonl`, or nil when `saveHistory` is off.
++        /// The caller writes it, because only the caller knows whether the
++        /// dictation is cancelled while it waits for an earlier one to paste.
++        var history: History.Entry?
++    }
++
++    /// Thrown when the task running the pipeline is cancelled, with the
++    /// history line for what the dictation had produced by then.
++    struct Cancelled: Error {
++        var history: History.Entry?
+     }
+ 
+     static func run(audio: URL, config: Config, prompt: String, vocabulary: [Vocabulary.Entry], app: String,
+                     context: AppContext = AppContext(),
+                     stage: @escaping (String) -> Void = { _ in }) async throws -> Outcome {
+-        let started = Date()
++        var entry = History.Entry(app: app, config: config)
+         // A file Logos can't measure goes to the speech model, which may read it.
+         let level = try? Loudness.peakDB(of: audio)
++        entry.peakDB = level
+         let silent = level.map { Loudness.isSilent($0, threshold: config.silenceThresholdDB) } ?? false
+-        var transcript = NoSpeech.Transcript(text: "")
+-        if !silent {
+-            stage("Transcribing…")
+-            transcript = try await Transcriber.transcribe(audio, config: config, vocabulary: vocabulary, peakDB: level)
+-        }
+-        let raw = transcript.text
+-        let transcribed = Date()
+-        var context = context
+-        context.hints += People.hints(for: raw, config: config, people: ContactsIndex.shared.people,
+-                                      cardEmails: ContactsIndex.shared.ownEmails)
++        do {
++            // A request can start before URLSession notices the cancel, which
++            // would send the audio anyway.
++            try Task.checkCancellation()
++            var transcript = NoSpeech.Transcript(text: "")
++            if !silent {
++                stage("Transcribing…")
++                transcript = try await Transcriber.transcribe(audio, config: config, vocabulary: vocabulary, peakDB: level)
++            }
++            let raw = transcript.text
++            entry.transcribed(raw, dropped: transcript.dropped)
++            var context = context
++            context.hints += People.hints(for: raw, config: config, people: ContactsIndex.shared.people,
++                                          cardEmails: ContactsIndex.shared.ownEmails)
+ 
+-        var outcome = Outcome(raw: raw, text: raw, dropped: transcript.dropped)
+-        if raw.isEmpty {
+-            outcome.warning = "No speech detected"
+-        } else if config.cleanup.enabled {
+-            stage("Polishing…")
+-            do {
+-                outcome.text = try await Cleaner.clean(raw, prompt: prompt, app: app, vocabulary: vocabulary,
+-                                                       context: context, config: config)
+-            } catch {
+-                outcome.warning = "Cleanup failed, pasted raw text: \(error.localizedDescription)"
++            var outcome = Outcome(raw: raw, text: raw, dropped: transcript.dropped)
++            if raw.isEmpty {
++                outcome.warning = "No speech detected"
++            } else if config.cleanup.enabled {
++                stage("Polishing…")
++                do {
++                    outcome.text = try await Cleaner.clean(raw, prompt: prompt, app: app, vocabulary: vocabulary,
++                                                           context: context, config: config)
++                } catch where !Task.isCancelled {
++                    outcome.warning = "Cleanup failed, pasted raw text: \(error.localizedDescription)"
++                }
+             }
++            try Task.checkCancellation()
++            entry.finished(outcome.text, warning: outcome.warning)
++            outcome.history = config.saveHistory ? entry : nil
++            return outcome
++        } catch where Task.isCancelled {
++            entry.cancel()
++            throw Cancelled(history: config.saveHistory ? entry : nil)
++        }
++    }
++}
++
++enum History {
++    /// One dictation's line in `history.jsonl`.
++    struct Entry {
++        var app: String
++        var transcriptionModel: String
++        var cleanupModel: String
++        var peakDB: Double?
++        var raw = ""
++        /// The text to paste, which stays empty when the dictation is cancelled before cleanup ends.
++        var text = ""
++        var warning = ""
++        var dropped: NoSpeech.Dropped?
++        /// The dictation was cancelled, so Logos pasted nothing.
++        var cancelled = false
++        private let started = Date()
++        private var transcribedAt: Date?
++        private var endedAt: Date?
++
++        init(app: String, config: Config) {
++            self.app = app
++            transcriptionModel = config.transcription.model
++            cleanupModel = config.cleanup.enabled ? config.cleanup.model : ""
++        }
++
++        mutating func transcribed(_ raw: String, dropped: NoSpeech.Dropped?) {
++            self.raw = raw
++            self.dropped = dropped
++            transcribedAt = Date()
++        }
++
++        mutating func finished(_ text: String, warning: String?) {
++            self.text = text
++            self.warning = warning ?? ""
++            endedAt = Date()
+         }
+ 
+-        if config.saveHistory {
+-            var entry: [String: Any] = [
++        mutating func cancel() {
++            cancelled = true
++            if endedAt == nil { endedAt = Date() }
++        }
++
++        var json: [String: Any] {
++            let ended = endedAt ?? Date()
++            let transcribed = transcribedAt ?? ended
++            var json: [String: Any] = [
+                 "time": ISO8601DateFormatter().string(from: started),
+                 "app": app,
+                 "raw": raw,
+-                "text": outcome.text,
+-                "transcriptionModel": config.transcription.model,
+-                "cleanupModel": config.cleanup.enabled ? config.cleanup.model : "",
+-                "transcribeSeconds": (transcribed.timeIntervalSince(started) * 100).rounded() / 100,
+-                "cleanupSeconds": (Date().timeIntervalSince(transcribed) * 100).rounded() / 100,
+-                "warning": outcome.warning ?? "",
+-                "peakDB": level.map { ($0 * 10).rounded() / 10 as Any } ?? NSNull(),
++                "text": text,
++                "transcriptionModel": transcriptionModel,
++                "cleanupModel": cleanupModel,
++                "transcribeSeconds": Self.hundredths(transcribed.timeIntervalSince(started)),
++                "cleanupSeconds": Self.hundredths(ended.timeIntervalSince(transcribed)),
++                "warning": warning,
++                "peakDB": peakDB.map { ($0 * 10).rounded() / 10 as Any } ?? NSNull(),
+             ]
+-            if let dropped = outcome.dropped {
+-                entry["dropped"] = dropped.text
+-                entry["droppedReason"] = dropped.reason.rawValue
++            if let dropped {
++                json["dropped"] = dropped.text
++                json["droppedReason"] = dropped.reason.rawValue
+             }
+-            History.append(entry)
++            if cancelled { json["cancelled"] = true }
++            return json
+         }
+-        return outcome
++
++        private static func hundredths(_ seconds: TimeInterval) -> Double { (seconds * 100).rounded() / 100 }
+     }
+-}
+ 
+-enum History {
+-    static func append(_ entry: [String: Any]) {
+-        guard var line = try? JSONSerialization.data(withJSONObject: entry, options: [.sortedKeys, .withoutEscapingSlashes]) else { return }
++    static func append(_ entry: Entry) {
++        guard var line = try? JSONSerialization.data(withJSONObject: entry.json,
++                                                     options: [.sortedKeys, .withoutEscapingSlashes]) else { return }
+         line.append(0x0A)
+         if let handle = try? FileHandle(forWritingTo: Paths.history) {
+             defer { try? handle.close() }
+diff --git a/Sources/Logos/Transcriber.swift b/Sources/Logos/Transcriber.swift
+index b522446..3f78397 100644
+--- a/Sources/Logos/Transcriber.swift
++++ b/Sources/Logos/Transcriber.swift
+@@ -102,16 +102,21 @@ enum Transcriber {
+             let context = AnalysisContext()
+             if !vocabulary.isEmpty { context.contextualStrings[.general] = vocabulary }
+             let collector = Task { try await results() }
+-            do {
+-                // The context goes in when the analyzer is created; setting it
+-                // afterwards had no effect in testing.
+-                _ = try await SpeechAnalyzer(inputAudioFile: AVAudioFile(forReading: audio), modules: [module],
+-                                             analysisContext: context, finishAfterFile: true)
+-            } catch {
++            // The collector is a task of its own, so a cancelled dictation has to cancel it too.
++            return try await withTaskCancellationHandler {
++                do {
++                    // The context goes in when the analyzer is created; setting it
++                    // afterwards had no effect in testing.
++                    _ = try await SpeechAnalyzer(inputAudioFile: AVAudioFile(forReading: audio), modules: [module],
++                                                 analysisContext: context, finishAfterFile: true)
++                } catch {
++                    collector.cancel()
++                    throw error
++                }
++                return try await collector.value.trimmingCharacters(in: .whitespacesAndNewlines)
++            } onCancel: {
+                 collector.cancel()
+-                throw error
+             }
+-            return try await collector.value.trimmingCharacters(in: .whitespacesAndNewlines)
+         }
+     }
+ 
+diff --git a/Tests/LogosTests/CancelTests.swift b/Tests/LogosTests/CancelTests.swift
+new file mode 100644
+index 0000000..e59982c
+--- /dev/null
++++ b/Tests/LogosTests/CancelTests.swift
+@@ -0,0 +1,116 @@
++import Foundation
++import Testing
++@testable import Logos
++
++/// Cancelling a dictation while it is transcribed or cleaned up.
++@Suite struct CancelTests {
++    /// Holds the task running the pipeline, so the stub can cancel it mid-request.
++    private final class Running: @unchecked Sendable {
++        private let lock = NSLock()
++        private var task: Task<Pipeline.Outcome, Error>?
++        func set(_ task: Task<Pipeline.Outcome, Error>) { lock.withLock { self.task = task } }
++        func cancel() { lock.withLock { task }?.cancel() }
++    }
++
++    private func config(_ api: StubTranscriptionAPI) -> Config {
++        var config = Config()
++        config.providers["stub"] = Config.Provider(api: "openai", baseURL: api.baseURL)
++        config.transcription.model = "stub/gpt-4o-transcribe"
++        config.cleanup.model = "stub/cleanup"
++        config.saveHistory = true
++        return config
++    }
++
++    /// Runs the pipeline in a task of its own and returns that task's result.
++    private func run(_ api: StubTranscriptionAPI, _ running: Running) async throws -> Result<Pipeline.Outcome, Error> {
++        let url = try TestAudio.speech("hello there")
++        defer { try? FileManager.default.removeItem(at: url) }
++        let config = config(api)
++        let task = Task {
++            try await Pipeline.run(audio: url, config: config, prompt: "Fix it.", vocabulary: [], app: "Test")
++        }
++        running.set(task)
++        return await task.result
++    }
++
++    // Catches a dictation cancelled while it is polished being recorded as a
++    // cleanup failure and handed back to paste its raw text.
++    @Test func cancellingDuringCleanupThrowsWithWhatWasTranscribed() async throws {
++        let running = Running()
++        let api = StubTranscriptionAPI { format in
++            if format.isEmpty {
++                // The cleanup request: cancel the dictation while it is in flight.
++                running.cancel()
++                return (500, #"{"error":{"message":"gone"}}"#)
++            }
++            return (200, #"{"text":"Hello there."}"#)
++        }
++        let result = try await run(api, running)
++        guard case .failure(let error as Pipeline.Cancelled) = result else {
++            Issue.record("Expected Pipeline.Cancelled, got \(result)")
++            return
++        }
++        let history = try #require(error.history)
++        #expect(history.cancelled)
++        #expect(history.raw == "Hello there.")
++        #expect(history.text == "")
++        #expect(history.warning == "")
++        #expect(history.json["cancelled"] as? Bool == true)
++    }
++
++    // Catches a dictation cancelled before it is transcribed going to the speech model anyway.
++    @Test func cancellingBeforeTranscriptionSendsNothing() async throws {
++        let api = StubTranscriptionAPI { _ in (200, #"{"text":"Hello there."}"#) }
++        let url = try TestAudio.speech("hello there")
++        defer { try? FileManager.default.removeItem(at: url) }
++        let config = config(api)
++        let task = Task {
++            withUnsafeCurrentTask { $0?.cancel() }
++            return try await Pipeline.run(audio: url, config: config, prompt: "", vocabulary: [], app: "Test")
++        }
++        await #expect(throws: Pipeline.Cancelled.self) { try await task.value }
++        #expect(api.requests.isEmpty)
++    }
++
++    // Catches a finished dictation's history line losing what it used to record,
++    // or being marked cancelled.
++    @Test func finishedDictationCarriesItsHistory() async throws {
++        let api = StubTranscriptionAPI { format in
++            format.isEmpty
++                ? (200, #"{"choices":[{"message":{"content":"Hello there!"}}]}"#)
++                : (200, #"{"text":"Hello there."}"#)
++        }
++        let outcome = try await run(api, Running()).get()
++        #expect(outcome.text == "Hello there!")
++        let json = try #require(outcome.history).json
++        #expect(json["raw"] as? String == "Hello there.")
++        #expect(json["text"] as? String == "Hello there!")
++        #expect(json["transcriptionModel"] as? String == "stub/gpt-4o-transcribe")
++        #expect(json["cleanupModel"] as? String == "stub/cleanup")
++        #expect(json["warning"] as? String == "")
++        #expect(json["cancelled"] == nil)
++    }
++
++    // Catches a dictation cancelled while it waits for an earlier one to paste
++    // being recorded without its text, or as pasted.
++    @Test func cancellingAFinishedEntryKeepsItsText() {
++        var entry = History.Entry(app: "Test", config: Config())
++        entry.transcribed("hello there", dropped: nil)
++        entry.finished("Hello there.", warning: nil)
++        entry.cancel()
++        #expect(entry.json["text"] as? String == "Hello there.")
++        #expect(entry.json["cancelled"] as? Bool == true)
++    }
++
++    // Catches turning history off still handing back a line to write.
++    @Test func noHistoryWhenItIsOff() async throws {
++        let api = StubTranscriptionAPI { _ in (200, #"{"text":"Hello there."}"#) }
++        var config = config(api)
++        config.cleanup.enabled = false
++        config.saveHistory = false
++        let url = try TestAudio.speech("hello there")
++        defer { try? FileManager.default.removeItem(at: url) }
++        let outcome = try await Pipeline.run(audio: url, config: config, prompt: "", vocabulary: [], app: "Test")
++        #expect(outcome.history == nil)
++    }
++}
+diff --git a/Tests/LogosTests/HotkeyTests.swift b/Tests/LogosTests/HotkeyTests.swift
+index 7f8b6f7..b731f5c 100644
+--- a/Tests/LogosTests/HotkeyTests.swift
++++ b/Tests/LogosTests/HotkeyTests.swift
+@@ -156,7 +156,7 @@ import Testing
+         let log = Log(), monitor = monitor("option", log)
+         monitor.onKeyDown = { log.events.append("key\($0)") }
+         #expect(!monitor.handle(.keyDown, key(53, down: true)))
+-        monitor.swallowsEscape = true
++        monitor.swallowsEscape = { true }
+         #expect(monitor.handle(.keyDown, key(53, down: true)))
+         #expect(!monitor.handle(.keyDown, key(0, down: true)))
+         #expect(log.events == ["key53", "key53", "key0"])
+@@ -165,7 +165,7 @@ import Testing
+     // Catches an Esc hotkey being swallowed as a cancel instead of stopping the recording.
+     @Test func escapeHotkeyStillWorksWhileSwallowing() {
+         let log = Log(), monitor = monitor("escape", log)
+-        monitor.swallowsEscape = true
++        monitor.swallowsEscape = { true }
+         #expect(monitor.handle(.keyDown, key(53, down: true)))
+         #expect(monitor.handle(.keyUp, key(53, down: false)))
+         #expect(log.events == ["press", "release"])
+@@ -176,7 +176,7 @@ import Testing
+     @Test func modifiedEscapeHotkeyStillWorksWhileSwallowing() {
+         let log = Log(), monitor = monitor("ctrl+escape", log)
+         monitor.onKeyDown = { log.events.append("key\($0)") }
+-        monitor.swallowsEscape = true
++        monitor.swallowsEscape = { true }
+         #expect(monitor.handle(.keyDown, key(53, down: true, flags: .maskControl)))
+         #expect(monitor.handle(.keyDown, key(53, down: true, flags: .maskControl)))
+         #expect(monitor.handle(.keyUp, key(53, down: false, flags: .maskControl)))
+diff --git a/Tests/LogosTests/OverlayPanelTests.swift b/Tests/LogosTests/OverlayPanelTests.swift
+index 07b429f..e0039c8 100644
+--- a/Tests/LogosTests/OverlayPanelTests.swift
++++ b/Tests/LogosTests/OverlayPanelTests.swift
+@@ -61,7 +61,9 @@ import Testing
+         let wide = overlay.window.frame
+         overlay.handsFreeButtons = HandsFreeButtons(stop: {}, cancel: {})
+         let pill = overlay.window.frame
+-        let fitting = NSHostingView(rootView: OverlayView(model: overlay.model)).fittingSize
++        let scale = overlay.window.backingScaleFactor
++        let fitting = NSHostingView(rootView: OverlayView(model: overlay.model).environment(\.displayScale, scale))
++            .fittingSize
+         #expect(pill.width >= fitting.width && pill.width < fitting.width + 2)
+         #expect(pill.height >= fitting.height && pill.height < fitting.height + 2)
+         #expect(pill.width < wide.width / 2 && pill.height < wide.height)
+@@ -79,6 +81,48 @@ import Testing
+         overlay.hide()
+     }
+ 
++    /// The width the pill needs for its text on one line, measured outside the
++    /// window and in it, where text can need half a point more.
++    private func oneLine(_ overlay: OverlayController) -> CGFloat {
++        max(NSHostingView(rootView: OverlayView(model: overlay.model).fixedSize()).fittingSize.width,
++            overlay.window.contentView?.fittingSize.width ?? 0)
++    }
++
++    // Catches the processing pill with its X sized half a point narrower than
++    // "Polishing…" needs in the window, which wraps the ellipsis onto a second line.
++    @Test func processingPillKeepsItsLabelOnOneLine() {
++        let overlay = OverlayController()
++        overlay.cancelProcessing = {}
++        overlay.show(.processing("Transcribing…"))
++        overlay.show(.processing("Polishing…"))
++        #expect(!overlay.window.ignoresMouseEvents)
++        #expect(overlay.window.frame.width >= oneLine(overlay))
++        overlay.hide()
++    }
++
++    // Catches a long message, such as the one an update shows, wrapping inside
++    // the panel instead of the panel growing to fit it.
++    @Test func longMessageWidensThePanel() {
++        let overlay = OverlayController()
++        overlay.show(.processing("Transcribing…"))
++        let wide = overlay.window.frame
++        overlay.flash("Updating to Logos v0.1.10. The menu shows its progress, and Logos restarts when it's done.")
++        let message = overlay.window.frame
++        #expect(message.width > wide.width)
++        #expect(message.width >= oneLine(overlay))
++        #expect(message.midX == wide.midX)
++        overlay.hide()
++    }
++
++    // Catches text too long for the screen pushing the panel off its edges.
++    @Test func panelStaysOnTheScreen() throws {
++        let overlay = OverlayController()
++        overlay.flash(String(repeating: "HTTP 500: the server had an error. ", count: 40))
++        let screen = try #require(overlay.window.screen ?? NSScreen.main).visibleFrame
++        #expect(overlay.window.frame.width <= screen.width)
++        overlay.hide()
++    }
++
+     // Catches a message that hides a hands-free pill for good when it times out.
+     @Test(.timeLimit(.minutes(1))) func aTimedOutMessageHandsBackTheScreen() async {
+         let overlay = OverlayController()

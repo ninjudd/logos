@@ -45,7 +45,7 @@ The speech model turns your recording into a raw transcript. Pick it from the **
 | `apple` (default) | On your Mac | None | Fast | No |
 | `apple/dictation` | On your Mac | None | Fast | Yes |
 | `groq/whisper-large-v3-turbo` | Groq's servers | Groq, free tier | About 0.3 seconds | Yes |
-| `openai/gpt-transcribe` | OpenAI's servers | OpenAI, paid | About 1–2 seconds | Yes |
+| `openai/gpt-transcribe` | OpenAI's servers | OpenAI, paid | About 1 second | Yes |
 | `elevenlabs/scribe_v3` | ElevenLabs' servers | ElevenLabs, free tier then paid | About 1 second | Yes |
 
 - **`apple`** keeps your audio on your Mac and works offline. It misses more names and technical words than the server models, and it ignores your dictionary. The first dictation downloads the model for your language.

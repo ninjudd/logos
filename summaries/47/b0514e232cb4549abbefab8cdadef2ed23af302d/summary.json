@@ -1,0 +1,133 @@
+{
+ "version": 1,
+ "name": "Cancel dictations in flight",
+ "project": "",
+ "pr": {
+  "repo": "ninjudd/logos",
+  "number": 47,
+  "title": "Cancel a dictation while it transcribes or polishes",
+  "head": "b0514e232cb4549abbefab8cdadef2ed23af302d",
+  "headRef": "worktree-cancel-processing",
+  "base": "50053752ab21348076eef5aacc564b1bed0bee5f",
+  "baseRef": "main"
+ },
+ "overview": {
+  "summary": [
+   "Logos is a menu bar dictation app. You hold a hotkey and talk. When you let go, Logos sends the recording to a speech model, which shows \"Transcribing…\" on a pill at the bottom of the screen. It can then send the text to a cleanup model, which shows \"Polishing…\". Then it pastes the result into the app you were typing in.",
+   "Before this change, you could cancel a dictation only while you were still recording it. This pull request lets you cancel it during transcription and cleanup too. You press Esc or click a new X on the pill. Logos then cancels every dictation still in flight, stops their network requests, and pastes nothing.",
+   "<ul><li><b>Cancelling.</b> <code>AppDelegate</code> keeps each dictation's <code>Task</code> so it can cancel it, and Esc is swallowed only while the processing pill shows.</li><li><b>History.</b> <code>Pipeline.run</code> no longer writes <code>history.jsonl</code> itself. It hands the line back, or throws <code>Pipeline.Cancelled</code> with a partial line. The dictation's task writes the line once it knows whether the dictation was cancelled, and adds <code>\"cancelled\": true</code> when it was.</li><li><b>Overlay sizing.</b> The panel now measures the pill on one line at the screen's scale. It grows for long messages, up to the screen's width.</li></ul>"
+  ],
+  "cards": [
+   {
+    "id": "terms",
+    "title": "Terms",
+    "html": "<ul class=\"tight\"><li><b>Dictation</b>: one recording, from the moment you let go of the hotkey until its text is pasted.</li><li><b>Processing pill</b>: the spinner labeled \"Transcribing…\" or \"Polishing…\".</li><li><b>Chain</b>: each dictation waits for the one before it to paste, so text lands in the order you spoke it.</li><li><b>Hands-free</b>: a recording started by a double tap, which Esc already cancelled before this change.</li></ul>"
+   },
+   {
+    "id": "review",
+    "title": "Review so far",
+    "html": "<p>The Projector review of <code>b0514e2</code> is clean, with no finding threads. It suggests rewording the <code>OverlayModel.cancelProcessing</code> docstring. No tests ran during the review, because the package needs AppKit.</p>"
+   }
+  ]
+ },
+ "groups": [
+  {
+   "id": "pipeline",
+   "title": "Pipeline and history",
+   "kicker": "How a cancelled dictation stops, and what it records",
+   "intro": [
+    "<code>Pipeline.run</code> turns one recording into text. First it transcribes the audio, then it optionally cleans the text up. It used to write the dictation's line to <code>history.jsonl</code> itself. That couldn't work for a dictation cancelled after the pipeline finished, while it waits for an earlier one to paste. So the line now travels back to the caller as a <code>History.Entry</code>.",
+    "When the dictation's task is cancelled, the pipeline throws <code>Pipeline.Cancelled</code>, which carries the line built so far. A cleanup request that a cancel cuts off is no longer reported as \"Cleanup failed, pasted raw text\"."
+   ],
+   "checks": [
+    {
+     "kind": "verify",
+     "text": "The CLI's <code>transcribe</code> command also calls <code>Pipeline.run</code>, but it sets <code>saveHistory = false</code>, so moving the write out of the pipeline changes nothing there. Checked by reading <code>CLI.swift</code>."
+    }
+   ],
+   "files": [
+    {
+     "path": "Sources/Logos/Pipeline.swift",
+     "note": "Wraps the pipeline in a <code>catch where Task.isCancelled</code>, and replaces the history dictionary with a <code>History.Entry</code> struct that records each stage's time.",
+     "checks": [
+      {
+       "kind": "context",
+       "text": "This check runs before the audio goes out. Without it, a request can start before <code>URLSession</code> notices the cancel.",
+       "line": 35
+      }
+     ]
+    },
+    {
+     "path": "Sources/Logos/Transcriber.swift",
+     "note": "Apple's on-device models collect results in a separate task, which doesn't inherit cancellation. A <code>withTaskCancellationHandler</code> now cancels it."
+    },
+    {
+     "path": "Tests/LogosTests/CancelTests.swift"
+    }
+   ]
+  },
+  {
+   "id": "app",
+   "title": "Cancelling from the app",
+   "kicker": "Keeping each dictation's task, and Esc",
+   "intro": [
+    "<code>AppDelegate</code> used to count pending dictations. Now it keeps each dictation's <code>Task</code> in <code>dictations</code>, keyed by an increasing id, so <code>cancelDictations</code> can cancel them all and empty the map at once. Each task ends in <code>settle</code>, which writes the history line and pastes the text, unless the task was cancelled.",
+    "The hotkey monitor's <code>swallowsEscape</code> was a flag that hands-free recording set and cleared. Now it is a closure the monitor asks on each Esc press. It returns true during a hands-free recording, or while the processing pill shows with no new recording under way."
+   ],
+   "checks": [],
+   "files": [
+    {
+     "path": "Sources/Logos/AppDelegate.swift",
+     "note": "Replaces <code>pending</code> with <code>dictations</code>, and adds <code>canCancelDictations</code>, <code>cancelDictations</code>, and <code>settle</code>.",
+     "checks": [
+      {
+       "kind": "context",
+       "text": "<code>Task.isCancelled</code> is read after <code>await previous?.value</code>. So a cancel that lands while this dictation waits for an earlier one to paste still stops the paste.",
+       "line": 439
+      }
+     ]
+    },
+    {
+     "path": "Sources/Logos/HotkeyMonitor.swift",
+     "note": "<code>swallowsEscape</code> becomes a closure, evaluated only for an Esc key-down."
+    },
+    {
+     "path": "Tests/LogosTests/HotkeyTests.swift"
+    }
+   ]
+  },
+  {
+   "id": "overlay",
+   "title": "Overlay X and sizing",
+   "kicker": "The new X on the pill, and keeping text on one line",
+   "intro": [
+    "The processing pill gets an X, so the panel must take clicks while it shows. A panel that takes clicks takes them across its whole frame, so it shrinks to fit the pill. That measurement was taken outside a window, at 1x scale. On a Retina screen it came up half a point short, and \"Polishing…\" wrapped its ellipsis.",
+    "<code>fitPanel</code> now measures the pill on one line at the panel's scale. A pill that ignores the mouse stays at least 460 points wide, and grows for longer text up to the screen's width less a 20-point margin. Only text wider than that is cut short in the middle."
+   ],
+   "checks": [],
+   "files": [
+    {
+     "path": "Sources/Logos/Overlay.swift",
+     "note": "Adds the X and <code>isShowingProcessing</code>, and renames <code>fitPillToClicks</code> to <code>fitPanel</code>, which now covers every phase."
+    },
+    {
+     "path": "Tests/LogosTests/OverlayPanelTests.swift"
+    }
+   ]
+  },
+  {
+   "id": "docs",
+   "title": "Documentation",
+   "kicker": "README notes on cancelling and history",
+   "intro": [
+    "The README describes how to cancel a dictation, and what a cancelled dictation's line in <code>history.jsonl</code> holds."
+   ],
+   "checks": [],
+   "files": [
+    {
+     "path": "README.md"
+    }
+   ]
+  }
+ ]
+}

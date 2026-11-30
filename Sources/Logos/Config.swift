@@ -8,11 +8,13 @@ import Foundation
 /// Mac with the key you put under `keys`; there is no Logos server in between.
 struct Config: Codable {
     struct Transcription: Codable {
-        /// "apple" for on-device transcription (no key), or "provider/model" for any
-        /// provider with an OpenAI-compatible /audio/transcriptions endpoint.
+        /// "apple" for on-device transcription (no key), "elevenlabs/<model>" for
+        /// ElevenLabs Scribe, or "provider/model" for any provider with an
+        /// OpenAI-compatible /audio/transcriptions endpoint.
         var model = "apple"
         var locale = "en-US"
-        /// Vocabulary hint sent to API transcription models.
+        /// Vocabulary hint sent to API transcription models. ElevenLabs takes no
+        /// prompt, so it gets only the dictionary, as keyterms.
         var prompt = ""
     }
 
@@ -27,8 +29,9 @@ struct Config: Codable {
         var extraBody: [String: JSONValue] = [:]
     }
 
-    /// An API Logos can call. `api` is "anthropic" (Messages API) or "openai"
-    /// (OpenAI-compatible chat completions and audio transcriptions).
+    /// An API Logos can call. `api` is "anthropic" (Messages API), "openai"
+    /// (OpenAI-compatible chat completions and audio transcriptions), or
+    /// "elevenlabs" (ElevenLabs speech to text, for transcription only).
     struct Provider: Codable {
         var api: String
         var baseURL: String
@@ -53,7 +56,7 @@ struct Config: Codable {
     var cleanup = Cleanup()
     /// API keys by provider name. An empty key falls back to the environment
     /// variable <PROVIDER>_API_KEY, such as ANTHROPIC_API_KEY.
-    var keys: [String: String] = ["anthropic": "", "openai": "", "groq": ""]
+    var keys: [String: String] = ["anthropic": "", "openai": "", "groq": "", "elevenlabs": ""]
     /// Extra providers, or overrides of the built-in ones, by name.
     var providers: [String: Provider] = [:]
     /// Append a space after pasted text so consecutive dictations don't run together.
@@ -89,6 +92,7 @@ struct Config: Codable {
         "anthropic": Provider(api: "anthropic", baseURL: "https://api.anthropic.com/v1"),
         "openai": Provider(api: "openai", baseURL: "https://api.openai.com/v1"),
         "groq": Provider(api: "openai", baseURL: "https://api.groq.com/openai/v1"),
+        "elevenlabs": Provider(api: "elevenlabs", baseURL: "https://api.elevenlabs.io/v1"),
         "openrouter": Provider(api: "openai", baseURL: "https://openrouter.ai/api/v1"),
         "ollama": Provider(api: "openai", baseURL: "http://localhost:11434/v1"),
     ]

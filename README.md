@@ -45,13 +45,14 @@ The speech model turns your recording into a raw transcript. Pick it from the **
 | `apple` (default) | On your Mac | None | Fast | No |
 | `apple/dictation` | On your Mac | None | Fast | Yes |
 | `groq/whisper-large-v3-turbo` | Groq's servers | Groq, free tier | About 0.3 seconds | Yes |
-| `openai/gpt-4o-transcribe` | OpenAI's servers | OpenAI, paid | About 1–2 seconds | Yes |
-| `openai/gpt-4o-mini-transcribe` | OpenAI's servers | OpenAI, paid | Faster than `gpt-4o-transcribe` | Yes |
+| `openai/gpt-transcribe` | OpenAI's servers | OpenAI, paid | About 1–2 seconds | Yes |
+| `elevenlabs/scribe_v3` | ElevenLabs' servers | ElevenLabs, free tier then paid | About 1 second | Yes |
 
 - **`apple`** keeps your audio on your Mac and works offline. It misses more names and technical words than the server models, and it ignores your dictionary. The first dictation downloads the model for your language.
 - **`apple/dictation`** is the model behind macOS keyboard dictation. It also runs on your Mac, and it listens for the words in your dictionary.
-- **`groq/whisper-large-v3-turbo`** is the recommended upgrade. It runs OpenAI's Whisper model on Groq's servers, returns a short dictation in about a third of a second, and spells names better than Apple's models.
-- **`openai/gpt-4o-transcribe`** is often the most accurate with accents, jargon, and fast speech, and it costs a fraction of a cent per dictation.
+- **`groq/whisper-large-v3-turbo`** is the free upgrade. It runs OpenAI's Whisper model on Groq's servers, returns a short dictation in about a third of a second, and spells names better than Apple's models. It still mishears more words than the two paid models below.
+- **`openai/gpt-transcribe`** is OpenAI's current transcription model, more accurate than Whisper with accents, jargon, and fast speech. It costs $0.0045 a minute of audio, under a tenth of a cent for a typical dictation. Logos sends your dictionary as its `keywords`. It replaces `gpt-4o-transcribe` and `gpt-4o-mini-transcribe`, which OpenAI shuts down on February 26, 2027.
+- **`elevenlabs/scribe_v3`** is ElevenLabs' Scribe, which scores among the most accurate speech models on public benchmarks. Logos sends your dictionary as its keyterms, up to 100 words of at most five words each, and leaves out your `transcription.prompt`, which Scribe doesn't take. The free tier includes a few hours of audio a month.
 
 ### Set up Groq
 
@@ -63,7 +64,16 @@ Groq's free tier has no credits to run out. It's rate-limited instead: about 2,0
 
 ### Set up OpenAI
 
-Create a key at [platform.openai.com](https://platform.openai.com) under **API keys**, paste it into **openai** under **API keys**, and choose an `openai/` model under **Transcription**. OpenAI bills per minute of audio, so add a payment method to your OpenAI account first.
+1. Sign in at [platform.openai.com](https://platform.openai.com). OpenAI bills per minute of audio and has no free tier, so add a payment method and some credit under **Settings → Billing** first.
+2. Open [platform.openai.com/api-keys](https://platform.openai.com/api-keys), create a key, and copy it, because the page shows it only once.
+3. In **Settings… → Config**, paste the key into **openai** under **API keys**.
+4. Under **Transcription**, choose `openai/gpt-transcribe` from the **Model** menu.
+
+### Set up ElevenLabs
+
+1. Sign in at [elevenlabs.io](https://elevenlabs.io), open **Developers → API Keys**, and create a key with access to **Speech to Text**. Copy it.
+2. In **Settings… → Config**, paste the key into **elevenlabs** under **API keys**.
+3. Under **Transcription**, choose `elevenlabs/scribe_v3` from the **Model** menu.
 
 ### Compare models on your own voice
 
@@ -156,7 +166,7 @@ Logos also checks on its own, at launch and every hour, and asks GitHub at most 
 - **Another app opens when you double-tap Option**, such as the Claude desktop app's Quick Entry. That app is listening for the same key, while the same double tap starts a hands-free recording in Logos. Turn off or change that app's shortcut, choose another Logos hotkey, or turn off **Double-tap the hotkey to record hands-free**.
 - **"No speech detected" on every dictation.** Logos is recording from a device with no microphone attached. Choose **Built-in microphone (recommended)** from the **Microphone** menu in **Settings… → Config**.
 - **"No speech detected" when you spoke softly.** Your recording was quieter than `silenceThresholdDB`, so Logos didn't transcribe it. Each line of `history.jsonl` gives the dictation's `peakDB`, the level of its loudest 50 milliseconds. Speak closer to the microphone, or set `silenceThresholdDB` below the `peakDB` of your soft speech, such as `-55`.
-- **"No speech detected" when you said one word.** A server speech model gets a hint: your `transcription.prompt`, then your dictionary's words, then "Nothing. …". Given a breath, a click, a keypress, or a voiced "oh", a Whisper model tends to answer by continuing that hint, usually with "…", or with words from the hint, or with a stock phrase such as "Thank you." So Logos drops a server model's transcript in three cases. In the first, Whisper itself marks the transcript's segments as holding no speech. In the second, the transcript is punctuation alone. In the third, the transcript is only a run of the hint's words or a stock phrase, and either the recording's `peakDB` is below `silenceThresholdDB` plus 15, which is -30 by default, or Whisper scores it 0.3 or more for holding no speech. Groq's `whisper-large-v3-turbo` always scores 0, so only the level counts there. A word you said softly can meet that third case. The line in `history.jsonl` then gives the transcript as `dropped`, and `droppedReason` says which case dropped it: `noSpeech` for the first, `echo` for the others. Say the word louder, or with the words around it. Logos checks only server models' transcripts, not those of Apple's on-device models.
+- **"No speech detected" when you said one word.** A Whisper model gets a hint: your `transcription.prompt`, then your dictionary's words, then "Nothing. …". (`gpt-transcribe` and Scribe get your dictionary as a list of keywords instead, but Logos checks their transcripts the same way.) Given a breath, a click, a keypress, or a voiced "oh", a Whisper model tends to answer by continuing that hint, usually with "…", or with words from the hint, or with a stock phrase such as "Thank you." So Logos drops a server model's transcript in three cases. In the first, Whisper itself marks the transcript's segments as holding no speech. In the second, the transcript is punctuation alone. In the third, the transcript is only a run of the hint's words or a stock phrase, and either the recording's `peakDB` is below `silenceThresholdDB` plus 15, which is -30 by default, or Whisper scores it 0.3 or more for holding no speech. Groq's `whisper-large-v3-turbo` always scores 0, so only the level counts there. A word you said softly can meet that third case. The line in `history.jsonl` then gives the transcript as `dropped`, and `droppedReason` says which case dropped it: `noSpeech` for the first, `echo` for the others. Say the word louder, or with the words around it. Logos checks only server models' transcripts, not those of Apple's on-device models.
 - **The start of each dictation is missing.** Logos is recording from a Bluetooth microphone, such as AirPods, which lags as it starts. Choose **Built-in microphone (recommended)** from the **Microphone** menu in **Settings… → Config**.
 - **"The microphone didn't respond."** The audio system was busy, usually because a display or an audio interface was connecting. Dictate again.
 - **"Cleanup failed, pasted raw text."** The message names the cause, usually a missing or mistyped API key. Check the key under **API keys** in **Settings… → Config**.

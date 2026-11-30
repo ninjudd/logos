@@ -16,11 +16,19 @@ enum Transcriber {
             return NoSpeech.Transcript(text: text)
         }
         let resolved = try config.resolve(settings.model)
-        guard resolved.api == "openai" else {
-            throw LogosError("Provider \"\(resolved.provider)\" has no transcription API. Use \"apple\" or an OpenAI-compatible provider.")
-        }
         let hint = Vocabulary.transcriptionHint(settings.prompt, words: vocabulary)
-        let response = try await openAI(audio, model: resolved, settings: settings, hint: hint)
+        let response: NoSpeech.Response
+        switch resolved.api {
+        case "openai":
+            response = try await openAI(audio, model: resolved, settings: settings, hint: hint, vocabulary: vocabulary)
+        case "elevenlabs":
+            response = try await elevenLabs(audio, model: resolved, settings: settings, vocabulary: vocabulary)
+        default:
+            throw LogosError("Provider \"\(resolved.provider)\" has no transcription API. Use \"apple\", \"elevenlabs\", or an OpenAI-compatible provider.")
+        }
+        // A model that gets the words as keywords or keyterms, not in a prompt,
+        // can still answer a breath with one of them, so the echo check gets
+        // the same hint either way.
         return NoSpeech.filter(response, hint: hint, peakDB: peakDB, silenceThresholdDB: config.silenceThresholdDB)
     }
 
@@ -116,28 +124,48 @@ enum Transcriber {
         model.lowercased().contains("whisper")
     }
 
+    /// Whether `model` takes the dictionary as `keywords[]` and the language as
+    /// `languages[]`, as OpenAI's gpt-transcribe does. Such a model gets only
+    /// your own `transcription.prompt` as its prompt, and it rejects a request
+    /// that sends both `language` and `languages`.
+    static func takesKeywords(_ model: String) -> Bool {
+        model.lowercased().hasPrefix("gpt-transcribe")
+    }
+
+    /// The dictionary words OpenAI accepts as keywords: one line each, without
+    /// "<" or ">". A keyword it rejects fails the whole request.
+    static func keywords(_ words: [String]) -> [String] {
+        words.filter { !$0.contains(where: { "<>\r\n".contains($0) }) }
+    }
+
     private static func openAI(_ audio: URL, model: ResolvedModel, settings: Config.Transcription,
-                               hint: String) async throws -> NoSpeech.Response {
+                               hint: String, vocabulary: [String]) async throws -> NoSpeech.Response {
         let data = try Data(contentsOf: audio)
         if asksForSegments(model.model) {
             do {
-                return try await openAI(data, model: model, settings: settings, hint: hint, format: "verbose_json")
+                return try await openAI(data, model: model, settings: settings, hint: hint, vocabulary: vocabulary,
+                                        format: "verbose_json")
             } catch let error as LogosError where error.status == 400 || error.status == 422 {
                 // A server without verbose_json rejects the request. A transcript
                 // without segments is better than none, so ask again for json.
             }
         }
-        return try await openAI(data, model: model, settings: settings, hint: hint, format: "json")
+        return try await openAI(data, model: model, settings: settings, hint: hint, vocabulary: vocabulary, format: "json")
     }
 
     private static func openAI(_ audio: Data, model: ResolvedModel, settings: Config.Transcription,
-                               hint: String, format: String) async throws -> NoSpeech.Response {
+                               hint: String, vocabulary: [String], format: String) async throws -> NoSpeech.Response {
         var form = MultipartForm()
         form.add("model", model.model)
         form.add("response_format", format)
-        if !hint.isEmpty { form.add("prompt", hint) }
-        if let language = Locale(identifier: settings.locale).language.languageCode?.identifier {
-            form.add("language", language)
+        let language = Locale(identifier: settings.locale).language.languageCode?.identifier
+        if takesKeywords(model.model) {
+            if !settings.prompt.isEmpty { form.add("prompt", settings.prompt) }
+            for keyword in keywords(vocabulary) { form.add("keywords[]", keyword) }
+            if let language { form.add("languages[]", language) }
+        } else {
+            if !hint.isEmpty { form.add("prompt", hint) }
+            if let language { form.add("language", language) }
         }
         form.addFile("file", filename: "audio.wav", contentType: "audio/wav", data: audio)
 
@@ -145,6 +173,50 @@ enum Transcriber {
         request.httpMethod = "POST"
         request.timeoutInterval = 60
         if !model.apiKey.isEmpty { request.setValue("Bearer \(model.apiKey)", forHTTPHeaderField: "Authorization") }
+        request.setValue(form.contentType, forHTTPHeaderField: "Content-Type")
+        request.httpBody = form.finish()
+
+        guard let response = NoSpeech.Response(json: try await HTTP.json(request)) else {
+            throw LogosError("Transcription response had no text")
+        }
+        return response
+    }
+
+    // MARK: ElevenLabs
+
+    /// ElevenLabs bills a request with more than 100 keyterms for at least 20
+    /// seconds, so Logos sends the first 100.
+    static let maxKeyterms = 100
+
+    /// The dictionary words ElevenLabs accepts as keyterms: at most 50
+    /// characters and five words each, without the characters it rejects. A
+    /// keyterm it rejects fails the whole request.
+    static func keyterms(_ words: [String]) -> [String] {
+        Array(words.filter { word in
+            word.count <= 50
+                && word.split(whereSeparator: \.isWhitespace).count <= 5
+                && !word.contains(where: { "<>{}[]\\\r\n".contains($0) })
+        }.prefix(maxKeyterms))
+    }
+
+    /// Scribe, through ElevenLabs' speech-to-text API. It takes no prompt, so
+    /// `transcription.prompt` doesn't reach it; the dictionary goes as keyterms.
+    private static func elevenLabs(_ audio: URL, model: ResolvedModel, settings: Config.Transcription,
+                                   vocabulary: [String]) async throws -> NoSpeech.Response {
+        var form = MultipartForm()
+        form.add("model_id", model.model)
+        if let language = Locale(identifier: settings.locale).language.languageCode?.identifier {
+            form.add("language_code", language)
+        }
+        // Without this, a cough or a laugh comes back as "(cough)" in the text.
+        form.add("tag_audio_events", "false")
+        for keyterm in keyterms(vocabulary) { form.add("keyterms", keyterm) }
+        form.addFile("file", filename: "audio.wav", contentType: "audio/wav", data: try Data(contentsOf: audio))
+
+        var request = URLRequest(url: model.baseURL.appending(path: "speech-to-text"))
+        request.httpMethod = "POST"
+        request.timeoutInterval = 60
+        if !model.apiKey.isEmpty { request.setValue(model.apiKey, forHTTPHeaderField: "xi-api-key") }
         request.setValue(form.contentType, forHTTPHeaderField: "Content-Type")
         request.httpBody = form.finish()
 
@@ -185,7 +257,8 @@ enum HTTP {
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
         guard (200..<300).contains(status) else {
-            let error = json?["error"]
+            // OpenAI-compatible APIs put the error under "error", ElevenLabs under "detail".
+            let error = json?["error"] ?? json?["detail"]
             let message = (error as? [String: Any])?["message"] as? String
                 ?? error as? String
                 ?? String(data: data.prefix(300), encoding: .utf8)

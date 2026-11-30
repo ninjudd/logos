@@ -123,7 +123,7 @@ private struct ConfigTab: View {
     @ObservedObject var model: SettingsModel
 
     private static let transcriptionModels = [
-        "apple", "apple/dictation", "openai/gpt-4o-transcribe", "openai/gpt-4o-mini-transcribe",
+        "apple", "apple/dictation", "openai/gpt-transcribe", "elevenlabs/scribe_v3",
         "groq/whisper-large-v3-turbo",
     ]
     private static let cleanupModels = [
@@ -207,7 +207,7 @@ private struct ConfigTab: View {
 
     /// The common providers, plus any others the config has a key for.
     private var providers: [String] {
-        let common = ["anthropic", "openai", "groq", "openrouter"]
+        let common = ["anthropic", "openai", "groq", "elevenlabs", "openrouter"]
         return common + model.config.keys.keys.filter { !common.contains($0) }.sorted()
     }
 }

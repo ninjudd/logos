@@ -47,7 +47,8 @@ final class SettingsModel: ObservableObject {
     var setRecording: (Bool) -> Void = { _ in }
     private var pendingSaves: [String: Task<Void, Never>] = [:]
 
-    /// Reads all three files again, so edits made elsewhere show up.
+    /// Reads config, the prompt, the dictionary, and history again, so edits
+    /// made elsewhere show up.
     func reload() {
         config = ConfigStore.shared.current
         error = ConfigStore.shared.lastError

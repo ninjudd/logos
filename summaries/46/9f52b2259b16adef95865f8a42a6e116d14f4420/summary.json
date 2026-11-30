@@ -1,0 +1,51 @@
+{
+ "version": 1,
+ "name": "Scribe README corrections",
+ "project": "",
+ "pr": {
+  "repo": "ninjudd/logos",
+  "number": 46,
+  "title": "Mark Scribe's speed as an estimate and note its keyterm surcharge",
+  "head": "9f52b2259b16adef95865f8a42a6e116d14f4420",
+  "headRef": "readme-scribe-cost",
+  "base": "542b9d6447b593e558a251505f7a079126950a90",
+  "baseRef": "main"
+ },
+ "overview": {
+  "summary": [
+   "Logos is a Mac dictation app that sends your recording to a speech model you choose. The README's \"Choose a speech model\" section compares those models in a table and then describes each one. <code>elevenlabs/scribe_v3</code>, ElevenLabs' Scribe, joined the list in #43, and that review left two README suggestions open. This pull request takes them up.",
+   "<ul><li><b>The speed is marked as an estimate.</b> The table gave Scribe \"About 1 second\" as though someone had measured it. Nobody has timed Scribe from Logos yet, so the cell now says \"(estimate)\", and Scribe's bullet explains why.</li><li><b>The keyterm limits are restated, and the surcharge is added.</b> Keyterms are the words Logos sends Scribe from your dictionary so that it spells them correctly. The old text, \"up to 100 words of at most five words each\", read as a contradiction. The new text matches what <code>Transcriber.keyterms(_:)</code> does: it sends up to 100 entries and skips any entry longer than five words or 50 characters, or containing a line break or one of <code>&lt; &gt; { } [ ] \\</code>, which Scribe rejects. It also says that ElevenLabs charges 20% more for a request that carries keyterms.</li></ul>"
+  ],
+  "cards": []
+ },
+ "groups": [
+  {
+   "id": "readme",
+   "title": "Scribe's README entry",
+   "kicker": "The speed cell and the keyterm sentence for ElevenLabs Scribe",
+   "intro": [
+    "Both edits are on Scribe's lines under \"Choose a speech model\" in <code>README.md</code>. The change touches no code, so the only thing to check is whether the new wording matches what Logos does."
+   ],
+   "checks": [],
+   "files": [
+    {
+     "path": "README.md",
+     "note": "Scribe's table row and bullet: the speed is marked as an estimate, and the keyterm limits, the characters Scribe rejects, and the surcharge are restated.",
+     "collapsed": false,
+     "checks": [
+      {
+       "kind": "verify",
+       "line": 55,
+       "text": "The keyterm limits match <code>Transcriber.keyterms(_:)</code> in <code>Sources/Logos/Transcriber.swift</code>. It drops each entry longer than 50 characters or five whitespace-separated words, or containing any of <code>&lt;&gt;{}[]\\</code>, a carriage return, or a line feed, then keeps the first 100 that remain. <code>keytermsKeepWithinElevenLabsLimits</code> in <code>Tests/LogosTests/TranscriptionAPITests.swift</code> pins the same limits, including <code>[tag]</code> and <code>a\\b</code> as dropped."
+      },
+      {
+       "kind": "context",
+       "line": 55,
+       "text": "The 20% surcharge is ElevenLabs' pricing, not Logos behavior, so the code can't confirm it. The pull request takes it from ElevenLabs' help center."
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,5 @@
+[review]
+require_check = true
+ci = true
+ci_agents = "claude"
+reviewers = "github-actions[bot]"

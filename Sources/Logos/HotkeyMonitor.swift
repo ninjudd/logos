@@ -17,9 +17,10 @@ final class HotkeyMonitor {
     var hotkey: () -> Hotkey = { .option }
     /// While the Config tab records a new hotkey, every key goes to it instead.
     var isSuspended = false
-    /// While a hands-free recording runs, Esc cancels it, so the monitor
-    /// swallows Esc instead of letting it reach the app you're dictating into.
-    var swallowsEscape = false
+    /// Whether Esc cancels something now, such as a hands-free recording or a
+    /// dictation being transcribed. The monitor then swallows Esc instead of
+    /// letting it reach the app you're dictating into.
+    var swallowsEscape: () -> Bool = { false }
     /// Runs the callbacks after the tap has returned. The tap sits in front of
     /// every key press on the Mac, so it decides what to swallow on the spot and
     /// leaves slow work, such as starting the microphone, to run afterwards.
@@ -70,7 +71,7 @@ final class HotkeyMonitor {
         }
         if event.getIntegerValueField(.eventSourceUserData) == Paster.marker || isSuspended { return false }
         let hotkey = hotkey()
-        if swallowsEscape, type == .keyDown, event.getIntegerValueField(.keyboardEventKeycode) == Keys.escape,
+        if type == .keyDown, event.getIntegerValueField(.keyboardEventKeycode) == Keys.escape, swallowsEscape(),
            !isHotkey(hotkey, escape: event) {
             keyDown(Keys.escape)
             return true

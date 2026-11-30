@@ -156,7 +156,7 @@ import Testing
         let log = Log(), monitor = monitor("option", log)
         monitor.onKeyDown = { log.events.append("key\($0)") }
         #expect(!monitor.handle(.keyDown, key(53, down: true)))
-        monitor.swallowsEscape = true
+        monitor.swallowsEscape = { true }
         #expect(monitor.handle(.keyDown, key(53, down: true)))
         #expect(!monitor.handle(.keyDown, key(0, down: true)))
         #expect(log.events == ["key53", "key53", "key0"])
@@ -165,7 +165,7 @@ import Testing
     // Catches an Esc hotkey being swallowed as a cancel instead of stopping the recording.
     @Test func escapeHotkeyStillWorksWhileSwallowing() {
         let log = Log(), monitor = monitor("escape", log)
-        monitor.swallowsEscape = true
+        monitor.swallowsEscape = { true }
         #expect(monitor.handle(.keyDown, key(53, down: true)))
         #expect(monitor.handle(.keyUp, key(53, down: false)))
         #expect(log.events == ["press", "release"])
@@ -176,7 +176,7 @@ import Testing
     @Test func modifiedEscapeHotkeyStillWorksWhileSwallowing() {
         let log = Log(), monitor = monitor("ctrl+escape", log)
         monitor.onKeyDown = { log.events.append("key\($0)") }
-        monitor.swallowsEscape = true
+        monitor.swallowsEscape = { true }
         #expect(monitor.handle(.keyDown, key(53, down: true, flags: .maskControl)))
         #expect(monitor.handle(.keyDown, key(53, down: true, flags: .maskControl)))
         #expect(monitor.handle(.keyUp, key(53, down: false, flags: .maskControl)))

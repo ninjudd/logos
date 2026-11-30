@@ -102,16 +102,21 @@ enum Transcriber {
             let context = AnalysisContext()
             if !vocabulary.isEmpty { context.contextualStrings[.general] = vocabulary }
             let collector = Task { try await results() }
-            do {
-                // The context goes in when the analyzer is created; setting it
-                // afterwards had no effect in testing.
-                _ = try await SpeechAnalyzer(inputAudioFile: AVAudioFile(forReading: audio), modules: [module],
-                                             analysisContext: context, finishAfterFile: true)
-            } catch {
+            // The collector is a task of its own, so a cancelled dictation has to cancel it too.
+            return try await withTaskCancellationHandler {
+                do {
+                    // The context goes in when the analyzer is created; setting it
+                    // afterwards had no effect in testing.
+                    _ = try await SpeechAnalyzer(inputAudioFile: AVAudioFile(forReading: audio), modules: [module],
+                                                 analysisContext: context, finishAfterFile: true)
+                } catch {
+                    collector.cancel()
+                    throw error
+                }
+                return try await collector.value.trimmingCharacters(in: .whitespacesAndNewlines)
+            } onCancel: {
                 collector.cancel()
-                throw error
             }
-            return try await collector.value.trimmingCharacters(in: .whitespacesAndNewlines)
         }
     }
 

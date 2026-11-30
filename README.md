@@ -138,6 +138,7 @@ It prints the raw and cleaned text and how long the whole run took.
 Hold the hotkey, talk, and let go. Or double-tap the hotkey, talk, and tap it once more.
 
 - **While you hold the key**, a pill at the bottom of the screen shows the frequencies in your voice, low pitches on the left. A spinner follows, labeled "Transcribing…" while Logos turns your speech into text and "Polishing…" while the cleanup model rewrites it.
+- **To cancel a dictation** after you let go, press Esc or click the X on the spinner. Logos stops the request, pastes nothing, and keeps Esc from reaching the app you're typing in. If you dictated again before the first one finished, Esc cancels both. History still records the cancelled dictation, with `"cancelled": true`.
 - **A double tap**, two taps within half a second, starts a hands-free recording, so you can talk without holding the key. Tap the hotkey once, or click ■ on the pill, to stop, and Logos pastes what you said. To throw the recording away, click the X on the pill or press Esc. A message or a card that covers the pill, such as an earlier dictation's error, gives way to it again when it closes. Other keys and clicks don't end it. Logos starts listening on the first tap, so you can start talking as you tap. To turn double taps off, turn off **Double-tap the hotkey to record hands-free** in **Settings… → Config**, which sets `doubleTapHandsFree` in `config.json`.
 - **A single quick tap** shorter than `minHoldSeconds` is ignored.
 - **A hold with nothing said** shows "No speech detected" and pastes nothing. Logos measures how loud each recording is before it transcribes it, and a recording quieter than `silenceThresholdDB` goes to no model. Given silence, Whisper models can answer with made-up text, often a word from your dictionary.
@@ -180,7 +181,7 @@ Logos keeps its files in `~/.config/logos/` and rereads each one when it changes
 - **`config.json`** holds settings and API keys, readable only by you. The **Config** tab writes only the setting you change, so settings you add by hand are kept.
 - **`prompt.md`** is the cleanup prompt.
 - **`dictionary.txt`** is your dictionary.
-- **`history.jsonl`** logs each dictation's raw and cleaned text, models, timings, and loudness, and any transcript that Logos dropped as no speech.
+- **`history.jsonl`** logs each dictation's raw and cleaned text, models, timings, and loudness, and any transcript that Logos dropped as no speech. A dictation you cancelled has `"cancelled": true` and whatever text Logos had by then: `raw` is empty if you cancelled during "Transcribing…", and `text` is empty if you cancelled during "Polishing…".
 - **`context.d/`** holds files other apps write to tell Logos what to listen for.
 
 Models are named `provider/model`, and each provider's key goes under `keys`. You can leave out any setting you don't change:

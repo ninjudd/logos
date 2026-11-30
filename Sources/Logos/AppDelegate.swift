@@ -24,9 +24,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var overlayShown = false
     private var meterTimer: Timer?
 
-    /// Dictations still being transcribed or cleaned up. Each one pastes only after
-    /// the one before it, so text lands in the order you spoke it.
-    private var pending = 0
+    /// Dictations still being transcribed or cleaned up, keyed by a count that
+    /// rises as each starts. Each one pastes only after the one before it, so
+    /// text lands in the order you spoke it.
+    private var dictations: [Int: Task<Void, Never>] = [:]
+    private var dictationCount = 0
     private var stageLabel = "Transcribing…"
     private var chain: Task<Void, Never>?
     private var lastText: String?
@@ -49,10 +51,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         // A message or card covers the pill or spinner while it shows; bring it back after.
         overlay.onDismiss = { [weak self] in MainActor.assumeIsolated { self?.refreshOverlay() } }
+        overlay.cancelProcessing = { [weak self] in MainActor.assumeIsolated { self?.cancelDictations() } }
         hotkey.hotkey = { ConfigStore.shared.current.hotkey }
         hotkey.onPress = { [weak self] in MainActor.assumeIsolated { self?.hotkeyPressed() } }
         hotkey.onRelease = { [weak self] in MainActor.assumeIsolated { self?.hotkeyReleased() } }
         hotkey.onCancel = { [weak self] in MainActor.assumeIsolated { self?.hotkeyInterrupted() } }
+        hotkey.swallowsEscape = { [weak self] in
+            MainActor.assumeIsolated { self.map { $0.gesture.isHandsFree || $0.canCancelDictations } ?? false }
+        }
         hotkey.onKeyDown = { [weak self] keyCode in
             MainActor.assumeIsolated {
                 guard let self, keyCode == Keys.escape else { return }
@@ -62,6 +68,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     self.refreshOverlay()
                 } else if self.gesture.isHandsFree {
                     self.cancelRecording()
+                } else if self.canCancelDictations {
+                    self.cancelDictations()
                 }
             }
         }
@@ -320,7 +328,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         gesture.end()
         secondTapTimer?.cancel()
         secondTapTimer = nil
-        hotkey.swallowsEscape = false
         overlay.handsFreeButtons = nil
         return r
     }
@@ -368,7 +375,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     /// The hotkey was double-tapped, so the recording goes on until the next tap.
     private func goHandsFree() {
-        hotkey.swallowsEscape = true
         overlay.handsFreeButtons = HandsFreeButtons(
             stop: { [weak self] in MainActor.assumeIsolated { self?.stopHandsFree() } },
             cancel: { [weak self] in MainActor.assumeIsolated { self?.cancelRecording() } })
@@ -404,11 +410,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         context.hints = provided.hints
         let vocabulary = Vocabulary.merge(ConfigStore.shared.dictionary, provided.words)
         let previous = chain
-        pending += 1
+        dictationCount += 1
+        let id = dictationCount
         stageLabel = "Transcribing…"
-        refreshOverlay()
 
-        chain = Task { @MainActor [weak self] in
+        let dictation = Task { @MainActor [weak self] in
             let stopped = await self?.stop(r) ?? false
             let result: Result<Pipeline.Outcome, Error>
             if stopped {
@@ -416,8 +422,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     result = .success(try await Pipeline.run(audio: audio, config: config, prompt: prompt,
                                                              vocabulary: vocabulary, app: app, context: context) { stage in
                         Task { @MainActor in
-                            self?.stageLabel = stage
-                            self?.refreshOverlay()
+                            guard let self, self.dictations[id] != nil else { return }
+                            self.stageLabel = stage
+                            self.refreshOverlay()
                         }
                     })
                 } catch {
@@ -429,12 +436,48 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
             try? FileManager.default.removeItem(at: audio)
             await previous?.value
-            self?.deliver(result, config: config)
+            self?.settle(id, result, cancelled: Task.isCancelled, config: config)
         }
+        dictations[id] = dictation
+        chain = dictation
+        refreshOverlay()
+    }
+
+    /// Whether Esc cancels the dictations in progress. It does only while their
+    /// pill shows, so Esc never drops a dictation hidden behind a message or a
+    /// new recording.
+    private var canCancelDictations: Bool {
+        !dictations.isEmpty && recorder == nil && !microphone.isStarting && overlay.isShowingProcessing
+    }
+
+    /// Drops every dictation still being transcribed or cleaned up, so none of
+    /// them pastes. Their requests stop where they can, and the pill goes at once.
+    private func cancelDictations() {
+        let cancelled = dictations.values
+        dictations = [:]
+        for dictation in cancelled { dictation.cancel() }
+        refreshOverlay()
+    }
+
+    /// Writes the dictation's history line and pastes it, unless it was cancelled.
+    private func settle(_ id: Int, _ result: Result<Pipeline.Outcome, Error>, cancelled: Bool, config: Config) {
+        dictations[id] = nil
+        var history: History.Entry?
+        switch result {
+        case .success(let outcome): history = outcome.history
+        case .failure(let error as Pipeline.Cancelled): history = error.history
+        case .failure: break
+        }
+        if cancelled { history?.cancel() }
+        if let history { History.append(history) }
+        if cancelled {
+            refreshOverlay()
+            return
+        }
+        deliver(result, config: config)
     }
 
     private func deliver(_ result: Result<Pipeline.Outcome, Error>, config: Config) {
-        pending -= 1
         switch result {
         case .failure(let error):
             overlay.flash(error.localizedDescription)
@@ -470,7 +513,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard !overlay.isHoldingContent else { return }
         if (recorder != nil || gesture.isHandsFree) && overlayShown {
             overlay.show(.recording)
-        } else if pending > 0 {
+        } else if !dictations.isEmpty {
             overlay.show(.processing(stageLabel))
         } else {
             overlay.hide()

@@ -1,0 +1,6 @@
+[review]
+require_check = true
+ci = true
+ci_agents = "claude"
+reviewers = "projector-review[bot]"
+ci_app = "projector"

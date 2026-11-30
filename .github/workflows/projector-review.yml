@@ -1,5 +1,5 @@
 # Written by `project init --ci-review`, which replaces this file while nobody has edited it.
-# projector-workflow sha256=e5cd92fc70882f927f7ab6ced1a98edeb34126876711c9f0a981ba797bdddf79
+# projector-workflow sha256=0b4ef1faa56cab929ef9dd275ffed5fa684a1e848af46f442d5b624f23b02a89
 name: Projector review
 
 # Reviews each ready pull request whose head is in this repository with
@@ -39,6 +39,7 @@ jobs:
       checks: read
       actions: read
       pages: read
+      id-token: write
     strategy:
       fail-fast: false
       # An agent with no model runs the action's default for it.
@@ -57,6 +58,7 @@ jobs:
           model: ${{ matrix.model }}
           pr: ${{ github.event.pull_request.number || inputs.pr }}
           rereview: ${{ inputs.rereview || false }}
+          app: projector
         env:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
@@ -69,6 +71,7 @@ jobs:
       pull-requests: write
       issues: write
       pages: read
+      id-token: write
     concurrency:
       group: projector-summary-${{ github.event.pull_request.number || inputs.pr }}
     runs-on: ubuntu-latest
@@ -78,3 +81,4 @@ jobs:
         with:
           step: summary
           pr: ${{ github.event.pull_request.number || inputs.pr }}
+          app: projector

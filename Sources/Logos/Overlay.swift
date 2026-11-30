@@ -28,7 +28,7 @@ final class OverlayModel: ObservableObject {
     var close: () -> Void = {}
     /// Set during a hands-free recording, whose pill shows a stop button and an X.
     @Published var handsFree: HandsFreeButtons?
-    /// Set while dictations are being transcribed or cleaned up, whose pill shows an X that cancels them.
+    /// What the processing pill's X runs to cancel the dictations being transcribed or cleaned up. The pill shows the X while it is set.
     @Published var cancelProcessing: (() -> Void)?
 
     /// Per-frame decay at 30 frames a second: a bar falls to a tenth of its height

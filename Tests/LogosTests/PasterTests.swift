@@ -16,7 +16,7 @@ import Testing
         defer { pasteboard.releaseGlobally() }
         let item = NSPasteboardItem()
         item.setString("from the phone", forType: .string)
-        item.setData(Data(), forType: Paster.remoteClipboard)
+        item.setData(Data(), forType: .init("com.apple.is-remote-clipboard"))
         pasteboard.writeObjects([item])
 
         #expect(Paster.snapshot(pasteboard) == nil)

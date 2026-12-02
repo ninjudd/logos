@@ -215,7 +215,7 @@ A key you leave empty falls back to the `<PROVIDER>_API_KEY` environment variabl
 | `cleanup.extraBody` | empty | Merged into the cleanup request last, to set any API parameter, such as `{"temperature": 0}`. |
 | `providers` | empty | Extra providers, described below. |
 | `trailingSpace` | `true` | Add a space after each paste so dictations don't run together. |
-| `restoreClipboard` | `true` | Put your previous clipboard back after pasting. |
+| `restoreClipboard` | `true` | Put your previous clipboard back after pasting, unless it came from another device through Universal Clipboard. |
 | `showWhenNoTextField` | `true` | Show a card to copy from when nothing focused takes text. |
 | `alwaysPasteApps` | empty | Bundle IDs of apps that always get a paste. |
 | `readCursorContext` | `true` | Send the text around the cursor, the field's placeholder, the window title, and a browser's page URL to the cleanup model. Password fields are never read, and speech models never see any of it. |

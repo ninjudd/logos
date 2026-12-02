@@ -1,0 +1,92 @@
+{
+ "version": 1,
+ "name": "Remote clipboard paste delay",
+ "project": "",
+ "pr": {
+  "repo": "ninjudd/logos",
+  "number": 50,
+  "title": "Leave an iPhone's clipboard alone instead of fetching it to restore",
+  "head": "100cca5b07d140612d4ef1e76ac3bd8cb04b1148",
+  "headRef": "skip-remote-clipboard-snapshot",
+  "base": "a67514c986ad662785ce44b2bc6e4f26ec0d9238",
+  "baseRef": "main"
+ },
+ "overview": {
+  "summary": [
+   "Logos inserts dictation by copying the text to the clipboard and pressing Command-V. With clipboard restoration enabled, it first copies the previous clipboard so it can restore it after the paste.",
+   "A Universal Clipboard item, copied on another Apple device, can require a fetch when Logos reads its data. This change skips that copy when macOS advertises a remote item, so dictation proceeds without fetching the old clipboard.",
+   "The dictated text stays on the clipboard in this case. Local clipboard items still use the existing restoration path."
+  ],
+  "cards": [
+   {
+    "id": "validation",
+    "title": "Review validation",
+    "html": "<ul class=\"tight\"><li><b>Regression sensitivity:</b> A typo in the production marker makes the remote clipboard test fail at its snapshot assertion.</li><li><b>Full suite:</b> <code>swift test</code> passes 209 tests in 28 suites.</li><li><b>Limit:</b> A real transfer from an iPhone through Handoff was not exercised.</li></ul>"
+   }
+  ]
+ },
+ "groups": [
+  {
+   "id": "clipboard",
+   "title": "Skip remote clipboard data before pasting",
+   "kicker": "The decision happens before any clipboard item data is read.",
+   "intro": [
+    "Universal Clipboard shares copied content between Apple devices. Its remote marker tells Logos that reading the old clipboard may fetch content from the other device.",
+    "<code>Paster.snapshot</code>, the helper that copies the old clipboard, returns <code>nil</code> for a remote item. Its caller already treats <code>nil</code> as a request to skip restoration, so the paste continues and the dictated text remains available."
+   ],
+   "checks": [],
+   "files": [
+    {
+     "path": "Sources/Logos/Paster.swift",
+     "note": "Adds the remote marker check before enumerating clipboard items or reading their data.",
+     "checks": [
+      {
+       "kind": "verify",
+       "text": "Traced the nil result through Paster.paste: it skips the delayed restoration block after copying the dictated text.",
+       "line": 45
+      },
+      {
+       "kind": "context",
+       "text": "The marker matches the Universal Clipboard type documented in <a href=\"https://github.com/p0deje/Maccy#how-to-ignore-copies-from-universal-clipboard\">Maccy’s FAQ</a>.",
+       "line": 38
+      }
+     ]
+    },
+    {
+     "path": "Tests/LogosTests/PasterTests.swift",
+     "collapsed": true,
+     "note": "Checks that remote items are skipped and local text is copied, with an independent external marker in the remote fixture.",
+     "checks": [
+      {
+       "kind": "verify",
+       "line": 19,
+       "text": "Changing the production type to com.apple.is-remtoe-clipboard now fails the remote clipboard test because the fixture supplies Apple’s literal marker."
+      },
+      {
+       "kind": "context",
+       "line": 22,
+       "text": "Private named pasteboards isolate these tests from the general clipboard. A real transfer from an iPhone through Handoff is not exercised."
+      },
+      {
+       "kind": "verify",
+       "line": 22,
+       "text": "The restored exact head passes all 209 tests, including both clipboard tests; project check also passes."
+      }
+     ]
+    },
+    {
+     "path": "README.md",
+     "collapsed": true,
+     "note": "Documents the Universal Clipboard exception to restoreClipboard.",
+     "checks": [
+      {
+       "kind": "verify",
+       "text": "The documented exception agrees with the new nil snapshot result and the existing restoration guard.",
+       "line": 218
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

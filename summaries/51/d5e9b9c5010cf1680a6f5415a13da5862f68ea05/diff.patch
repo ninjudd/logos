@@ -1,0 +1,80 @@
+diff --git a/README.md b/README.md
+index aa7b5da..ef27329 100644
+--- a/README.md
++++ b/README.md
+@@ -173,7 +173,7 @@ Logos also checks on its own, at launch and every hour, and asks GitHub at most
+ - **The start of each dictation is missing.** Logos is recording from a Bluetooth microphone, such as AirPods, which lags as it starts. Choose **Built-in microphone (recommended)** from the **Microphone** menu in **Open Logos… → Config**.
+ - **"The microphone didn't respond."** The audio system was busy, usually because a display or an audio interface was connecting. Dictate again.
+ - **"Cleanup failed, pasted raw text."** The message names the cause, usually a missing or mistyped API key. Check the key under **API keys** in **Open Logos… → Config**.
+-- **A card appears where you expected a paste.** Logos didn't recognize that app's text field. Add the app's bundle ID to `alwaysPasteApps` in `config.json`. `osascript -e 'id of app "Ghostty"'` prints an app's bundle ID.
++- **A card appears where you expected a paste.** Logos didn't recognize that app's text field. Each card logs the app and what Accessibility reported for its focused element, which `log show --predicate 'process == "Logos"' --last 10m` prints. Add the app's bundle ID to `alwaysPasteApps` in `config.json`. `osascript -e 'id of app "Ghostty"'` prints an app's bundle ID.
+ - **macOS asks for permissions again after an update.** macOS keeps them only while every build is signed by the same certificate. The build uses your Apple Development or Developer ID certificate when you have one. Otherwise it creates a "Logos Local Signing" certificate once, in its own keychain in `~/Library/Application Support/Logos`, and reuses it. Set `CODESIGN_IDENTITY` to pick a certificate yourself.
+ 
+ ## Configuration reference
+diff --git a/Sources/Logos/AppDelegate.swift b/Sources/Logos/AppDelegate.swift
+index f34ed40..a0b764c 100644
+--- a/Sources/Logos/AppDelegate.swift
++++ b/Sources/Logos/AppDelegate.swift
+@@ -522,12 +522,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
+ 
+     /// True when the focused element can't take text, so pressing ⌘V would lose
+     /// the dictation. Without Accessibility access Logos can't tell, and copies.
++    /// Each card logs what Accessibility reported, so a card shown over a real
++    /// text field can be traced to the answer that caused it.
+     private func hasNowhereToPaste(_ config: Config) -> Bool {
+         guard config.showWhenNoTextField, AXIsProcessTrusted() else { return false }
+-        if let id = NSWorkspace.shared.frontmostApplication?.bundleIdentifier, config.alwaysPasteApps.contains(id) {
+-            return false
+-        }
+-        return FocusedField.acceptsText(FocusedField.current()) == false
++        let id = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
++        if let id, config.alwaysPasteApps.contains(id) { return false }
++        let focus = FocusedField.current()
++        guard FocusedField.acceptsText(focus) == false else { return false }
++        NSLog("Logos: showed a card instead of pasting into %@: %@", id ?? "an unknown app", focus.description)
++        return true
+     }
+ 
+     // MARK: Accessibility
+diff --git a/Sources/Logos/FocusedField.swift b/Sources/Logos/FocusedField.swift
+index 6245a5f..a60ca7f 100644
+--- a/Sources/Logos/FocusedField.swift
++++ b/Sources/Logos/FocusedField.swift
+@@ -63,3 +63,16 @@ enum FocusedField {
+         return .element(role: role as? String, selectionSettable: selectionSettable, inEditableArea: inEditableArea)
+     }
+ }
++
++extension FocusedField.Focus: CustomStringConvertible {
++    var description: String {
++        switch self {
++        case .none:
++            return "no focused element"
++        case .element(let role, let selectionSettable, let inEditableArea):
++            return "role \(role ?? "missing"), selection settable \(selectionSettable), in editable area \(inEditableArea)"
++        case .unknown:
++            return "unknown"
++        }
++    }
++}
+diff --git a/Tests/LogosTests/FocusedFieldTests.swift b/Tests/LogosTests/FocusedFieldTests.swift
+index 2a28113..687a224 100644
+--- a/Tests/LogosTests/FocusedFieldTests.swift
++++ b/Tests/LogosTests/FocusedFieldTests.swift
+@@ -35,6 +35,16 @@ import Testing
+         #expect(FocusedField.acceptsText(.unknown) == nil)
+     }
+ 
++    // Catches a card's log line that drops one of the answers that decided it,
++    // which would leave a wrong card impossible to trace.
++    @Test func focusDescriptionNamesEveryAnswer() {
++        #expect(FocusedField.Focus.none.description == "no focused element")
++        #expect(FocusedField.Focus.element(role: "AXButton", selectionSettable: false, inEditableArea: true).description
++            == "role AXButton, selection settable false, in editable area true")
++        #expect(FocusedField.Focus.element(role: nil, selectionSettable: true, inEditableArea: false).description
++            == "role missing, selection settable true, in editable area false")
++    }
++
+     @Test func cardIsOnByDefaultWithNoExceptions() throws {
+         let config = try Config.decode(Data("{}".utf8))
+         #expect(config.showWhenNoTextField)

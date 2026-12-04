@@ -1,0 +1,104 @@
+{
+ "version": 1,
+ "name": "Card diagnosis logging",
+ "project": "",
+ "pr": {
+  "repo": "ninjudd/logos",
+  "number": 51,
+  "title": "Log what Accessibility reported each time a dictation shows in a card",
+  "head": "d5e9b9c5010cf1680a6f5415a13da5862f68ea05",
+  "headRef": "log-card-focus",
+  "base": "b341014491c1b4ea9aaf2b954ad95327460c7681",
+  "baseRef": "main"
+ },
+ "overview": {
+  "summary": [
+   "When a dictation is ready, Logos pastes it into the focused app. Before it pastes, it asks macOS Accessibility whether the focused element can take text. When the answer is no, Logos shows the text in a <b>card</b>, a small overlay you can click to copy, so the dictation isn't lost by pressing ⌘V into nothing.",
+   "In Chrome and in the Electron-based ChatGPT app, the card sometimes appears while a text box has focus. Nobody has reproduced it, so the cause is a guess. This pull request doesn't fix it. Instead, it makes every card write one log line that names the frontmost app and what Accessibility reported, so the next wrong card names its cause.",
+   "The decision to show a card doesn't change. The README's troubleshooting entry for the card now gives the <code>log show</code> command that prints the line."
+  ],
+  "cards": [
+   {
+    "id": "terms",
+    "title": "Terms",
+    "html": "<ul class=\"tight\"><li><b>Card</b>: the overlay that holds a dictation Logos chose not to paste.</li><li><b>Focus</b>: <code>FocusedField.Focus</code>, what Accessibility reported: no focused element, an element with its role and two text-editing signals, or unknown when Accessibility couldn't answer.</li><li><b>Selection settable</b>: whether the element lets Logos set its selected text range, a sign of a custom text view.</li><li><b>In editable area</b>: whether the element has an <code>AXEditableAncestor</code>, a sign of editable web content.</li></ul>"
+   },
+   {
+    "id": "review",
+    "title": "Review so far",
+    "html": "<p>A Projector review of <code>d5e9b9c</code> found no problems. The head wasn't built or tested by the reviewer, because the app builds only on macOS.</p>"
+   }
+  ]
+ },
+ "groups": [
+  {
+   "id": "logging",
+   "title": "Log the answer behind each card",
+   "kicker": "One log line per card, built from a new description of the focus",
+   "intro": [
+    "<code>hasNowhereToPaste</code> decides between pasting and showing a card. It now keeps the focus it read in a local, and when that focus can't take text, it writes an <code>NSLog</code> line before returning <code>true</code>. Every other path returns <code>false</code> without logging, exactly as before.",
+    "<code>FocusedField.Focus</code> gains a <code>description</code> that spells out each answer, so the line shows the role, or <code>missing</code> when the element has none, and both text-editing signals."
+   ],
+   "checks": [
+    {
+     "kind": "verify",
+     "text": "The function returns the same answer as at the base for every input. Traced by reading each branch: card off, no Accessibility access, an app in <code>alwaysPasteApps</code>, and each value <code>acceptsText</code> can return."
+    },
+    {
+     "kind": "verify",
+     "text": "The line carries no dictated text, only a bundle ID and Accessibility attributes. Checked by reading the format string and its arguments."
+    }
+   ],
+   "files": [
+    {
+     "path": "Sources/Logos/AppDelegate.swift",
+     "note": "<code>hasNowhereToPaste</code> logs the app and the focus each time it chooses the card.",
+     "checks": [
+      {
+       "kind": "verify",
+       "text": "<code>deliver</code> is the only caller and shows the card every time this returns <code>true</code>, so the line never logs a paste. Checked by searching the sources for callers.",
+       "line": 533
+      }
+     ]
+    },
+    {
+     "path": "Sources/Logos/FocusedField.swift",
+     "note": "Adds <code>description</code> to <code>Focus</code> for the log line.",
+     "checks": [
+      {
+       "kind": "context",
+       "text": "The <code>.unknown</code> case never reaches the log, because <code>acceptsText(.unknown)</code> is <code>nil</code> and Logos pastes then. It has a description only because the switch must cover every case.",
+       "line": 75
+      }
+     ]
+    },
+    {
+     "path": "Tests/LogosTests/FocusedFieldTests.swift",
+     "note": "Checks that the description names every answer, so a dropped or swapped field fails the test."
+    }
+   ]
+  },
+  {
+   "id": "docs",
+   "title": "Tell readers where to find the line",
+   "kicker": "The README's card troubleshooting entry names the log command",
+   "intro": [
+    "The troubleshooting entry for an unexpected card now says that each card is logged and gives the <code>log show</code> command that prints the last ten minutes of Logos's log."
+   ],
+   "checks": [],
+   "files": [
+    {
+     "path": "README.md",
+     "note": "Adds the <code>log show</code> command to the card entry.",
+     "checks": [
+      {
+       "kind": "verify",
+       "text": "The predicate's process name matches the app: <code>CFBundleExecutable</code> is <code>Logos</code> in <code>Resources/Info.plist</code>.",
+       "line": 176
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

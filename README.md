@@ -173,7 +173,7 @@ Logos also checks on its own, at launch and every hour, and asks GitHub at most 
 - **The start of each dictation is missing.** Logos is recording from a Bluetooth microphone, such as AirPods, which lags as it starts. Choose **Built-in microphone (recommended)** from the **Microphone** menu in **Open Logos… → Config**.
 - **"The microphone didn't respond."** The audio system was busy, usually because a display or an audio interface was connecting. Dictate again.
 - **"Cleanup failed, pasted raw text."** The message names the cause, usually a missing or mistyped API key. Check the key under **API keys** in **Open Logos… → Config**.
-- **A card appears where you expected a paste.** Logos didn't recognize that app's text field. Add the app's bundle ID to `alwaysPasteApps` in `config.json`. `osascript -e 'id of app "Ghostty"'` prints an app's bundle ID.
+- **A card appears where you expected a paste.** Logos didn't recognize that app's text field. Each card logs the app and what Accessibility reported for its focused element, which `log show --predicate 'process == "Logos"' --last 10m` prints. Add the app's bundle ID to `alwaysPasteApps` in `config.json`. `osascript -e 'id of app "Ghostty"'` prints an app's bundle ID.
 - **macOS asks for permissions again after an update.** macOS keeps them only while every build is signed by the same certificate. The build uses your Apple Development or Developer ID certificate when you have one. Otherwise it creates a "Logos Local Signing" certificate once, in its own keychain in `~/Library/Application Support/Logos`, and reuses it. Set `CODESIGN_IDENTITY` to pick a certificate yourself.
 
 ## Configuration reference

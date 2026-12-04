@@ -34,8 +34,16 @@ enum Paster {
         NSPasteboard.general.setString(text, forType: .string)
     }
 
-    private static func snapshot(_ pasteboard: NSPasteboard) -> [NSPasteboardItem] {
-        (pasteboard.pasteboardItems ?? []).map { item in
+    /// Marks a clipboard that another device holds through Universal Clipboard.
+    static let remoteClipboard = NSPasteboard.PasteboardType("com.apple.is-remote-clipboard")
+
+    /// Copies the clipboard so it can be put back, or returns nil when it holds a
+    /// Universal Clipboard item. Reading that item's data fetches it from the
+    /// other device, which holds up the paste behind a "Pasting from iPhone"
+    /// alert; listing its types fetches nothing.
+    static func snapshot(_ pasteboard: NSPasteboard) -> [NSPasteboardItem]? {
+        if pasteboard.types?.contains(remoteClipboard) == true { return nil }
+        return (pasteboard.pasteboardItems ?? []).map { item in
             let copy = NSPasteboardItem()
             for type in item.types {
                 if let data = item.data(forType: type) { copy.setData(data, forType: type) }

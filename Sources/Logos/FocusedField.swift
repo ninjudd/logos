@@ -63,3 +63,16 @@ enum FocusedField {
         return .element(role: role as? String, selectionSettable: selectionSettable, inEditableArea: inEditableArea)
     }
 }
+
+extension FocusedField.Focus: CustomStringConvertible {
+    var description: String {
+        switch self {
+        case .none:
+            return "no focused element"
+        case .element(let role, let selectionSettable, let inEditableArea):
+            return "role \(role ?? "missing"), selection settable \(selectionSettable), in editable area \(inEditableArea)"
+        case .unknown:
+            return "unknown"
+        }
+    }
+}

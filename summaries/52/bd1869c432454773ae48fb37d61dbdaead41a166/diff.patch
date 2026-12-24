@@ -1,0 +1,133 @@
+diff --git a/README.md b/README.md
+index ef27329..02643e2 100644
+--- a/README.md
++++ b/README.md
+@@ -143,7 +143,7 @@ Hold the hotkey, talk, and let go. Or double-tap the hotkey, talk, and tap it on
+ - **A single quick tap** shorter than `minHoldSeconds` is ignored.
+ - **A hold with nothing said** shows "No speech detected" and pastes nothing. Logos measures how loud each recording is before it transcribes it, and a recording quieter than `silenceThresholdDB` goes to no model. Given silence, Whisper models can answer with made-up text, often a word from your dictionary.
+ - **Pressing another key or clicking** while you hold a modifier hotkey cancels the recording, so the modifier's shortcuts keep working.
+-- **With no text field focused**, such as on the desktop, Logos shows the dictation in a card instead of pasting it into nothing. Click the copy icon beside the text, and press Esc or click the X to dismiss the card.
++- **With something other than a text field focused**, such as a button, Logos shows the dictation in a card instead of pasting it into nothing. Click the copy icon beside the text, and press Esc or click the X to dismiss the card. When macOS can't tell Logos what has focus, Logos pastes. If the text goes nowhere, choose **Copy Last Dictation** from the menu bar icon.
+ - **The menu bar icon** has **Open Logos…**, **Open History**, **Copy Last Dictation**, **Check for Updates…**, **Check for Updates Automatically**, and **Launch at Login**.
+ - **Open Logos…** opens the Logos window, with tabs for **Config**, **Prompt**, **Dictionary**, and **History**. While it's open, Logos shows a Dock icon, which goes away when you close the window.
+ - **Open History** opens the Logos window on its **History** tab, which lists your newest 500 dictations, newest first. Each shows what Logos pasted, the transcript before cleanup when cleanup changed it, and any warning. Click the copy icon to copy a dictation, or **Show in Finder** to find `history.jsonl` itself.
+@@ -216,7 +216,7 @@ A key you leave empty falls back to the `<PROVIDER>_API_KEY` environment variabl
+ | `providers` | empty | Extra providers, described below. |
+ | `trailingSpace` | `true` | Add a space after each paste so dictations don't run together. |
+ | `restoreClipboard` | `true` | Put your previous clipboard back after pasting, unless it came from another device through Universal Clipboard. |
+-| `showWhenNoTextField` | `true` | Show a card to copy from when nothing focused takes text. |
++| `showWhenNoTextField` | `true` | Show a card to copy from when the focused element doesn't take text. |
+ | `alwaysPasteApps` | empty | Bundle IDs of apps that always get a paste. |
+ | `readCursorContext` | `true` | Send the text around the cursor, the field's placeholder, the window title, and a browser's page URL to the cleanup model. Password fields are never read, and speech models never see any of it. |
+ | `useContacts` | `false` | Match each transcript against your contacts, and send the names of the people it mentions to the cleanup model. Never their email addresses. |
+diff --git a/Sources/Logos/Config.swift b/Sources/Logos/Config.swift
+index 09834f5..2c863ef 100644
+--- a/Sources/Logos/Config.swift
++++ b/Sources/Logos/Config.swift
+@@ -63,7 +63,7 @@ struct Config: Codable {
+     var trailingSpace = true
+     /// Put the previous clipboard contents back after pasting.
+     var restoreClipboard = true
+-    /// When nothing focused takes text, show the dictation in a card to copy from
++    /// When the focused element doesn't take text, show the dictation in a card to copy from
+     /// instead of pressing ⌘V into nothing.
+     var showWhenNoTextField = true
+     /// Bundle IDs of apps that always get a paste, for apps whose text views
+diff --git a/Sources/Logos/FocusedField.swift b/Sources/Logos/FocusedField.swift
+index a60ca7f..f2b1851 100644
+--- a/Sources/Logos/FocusedField.swift
++++ b/Sources/Logos/FocusedField.swift
+@@ -5,10 +5,9 @@ import ApplicationServices
+ enum FocusedField {
+     /// What Accessibility reports about keyboard focus.
+     enum Focus: Equatable {
+-        /// Nothing in the frontmost app has keyboard focus.
+-        case none
+         case element(role: String?, selectionSettable: Bool, inEditableArea: Bool)
+-        /// Accessibility couldn't answer.
++        /// Accessibility named no focused element. An app with nothing focused
++        /// and one that doesn't report its focused text field look the same here.
+         case unknown
+     }
+ 
+@@ -21,15 +20,13 @@ enum FocusedField {
+         AXUIElementSetAttributeValue(AXUIElementCreateApplication(pid), "AXManualAccessibility" as CFString, kCFBooleanTrue)
+     }
+ 
+-    /// True when the focused element takes text, false when nothing could, and nil
++    /// True when the focused element takes text, false when it doesn't, and nil
+     /// when Accessibility can't tell. Callers paste unless this is false, so an
+     /// unrecognized field still gets its text.
+     static func acceptsText(_ focus: Focus) -> Bool? {
+         switch focus {
+         case .unknown:
+             return nil
+-        case .none:
+-            return false
+         case .element(let role, let selectionSettable, let inEditableArea):
+             if let role, textRoles.contains(role) { return true }
+             // Custom text views and editable web content expose a text selection
+@@ -41,15 +38,8 @@ enum FocusedField {
+     static func current() -> Focus {
+         let system = AXUIElementCreateSystemWide()
+         var value: CFTypeRef?
+-        switch AXUIElementCopyAttributeValue(system, kAXFocusedUIElementAttribute as CFString, &value) {
+-        case .success:
+-            break
+-        case .noValue:
+-            return .none
+-        default:
+-            return .unknown
+-        }
+-        guard let value, CFGetTypeID(value) == AXUIElementGetTypeID() else { return .unknown }
++        guard AXUIElementCopyAttributeValue(system, kAXFocusedUIElementAttribute as CFString, &value) == .success,
++              let value, CFGetTypeID(value) == AXUIElementGetTypeID() else { return .unknown }
+         let element = value as! AXUIElement
+ 
+         var role: CFTypeRef?
+@@ -67,8 +57,6 @@ enum FocusedField {
+ extension FocusedField.Focus: CustomStringConvertible {
+     var description: String {
+         switch self {
+-        case .none:
+-            return "no focused element"
+         case .element(let role, let selectionSettable, let inEditableArea):
+             return "role \(role ?? "missing"), selection settable \(selectionSettable), in editable area \(inEditableArea)"
+         case .unknown:
+diff --git a/Tests/LogosTests/FocusedFieldTests.swift b/Tests/LogosTests/FocusedFieldTests.swift
+index 687a224..6c02021 100644
+--- a/Tests/LogosTests/FocusedFieldTests.swift
++++ b/Tests/LogosTests/FocusedFieldTests.swift
+@@ -24,11 +24,6 @@ import Testing
+         #expect(FocusedField.acceptsText(.element(role: "AXButton", selectionSettable: false, inEditableArea: false)) == false)
+     }
+ 
+-    // The desktop, or an app window with nothing focused.
+-    @Test func noFocusDoesNotTakeText() {
+-        #expect(FocusedField.acceptsText(.none) == false)
+-    }
+-
+     // Catches showing a card, instead of pasting, whenever Accessibility can't
+     // answer, which would break pasting into apps it doesn't understand.
+     @Test func unknownFocusIsUndecided() {
+@@ -38,7 +33,6 @@ import Testing
+     // Catches a card's log line that drops one of the answers that decided it,
+     // which would leave a wrong card impossible to trace.
+     @Test func focusDescriptionNamesEveryAnswer() {
+-        #expect(FocusedField.Focus.none.description == "no focused element")
+         #expect(FocusedField.Focus.element(role: "AXButton", selectionSettable: false, inEditableArea: true).description
+             == "role AXButton, selection settable false, in editable area true")
+         #expect(FocusedField.Focus.element(role: nil, selectionSettable: true, inEditableArea: false).description
+diff --git a/web/index.html b/web/index.html
+index 4a1b1b0..2d44359 100644
+--- a/web/index.html
++++ b/web/index.html
+@@ -186,7 +186,7 @@ <h3>No server</h3>
+     </div>
+     <div class="feature">
+       <h3>Nothing lost</h3>
+-      <p>Dictate with no text field focused, and Logos shows the text in a card to copy instead of pasting it into nothing.</p>
++      <p>Dictate with something other than a text field focused, such as a button, and Logos shows the text in a card to copy instead of pasting it into nothing.</p>
+     </div>
+   </div>
+ 

@@ -143,7 +143,7 @@ Hold the hotkey, talk, and let go. Or double-tap the hotkey, talk, and tap it on
 - **A single quick tap** shorter than `minHoldSeconds` is ignored.
 - **A hold with nothing said** shows "No speech detected" and pastes nothing. Logos measures how loud each recording is before it transcribes it, and a recording quieter than `silenceThresholdDB` goes to no model. Given silence, Whisper models can answer with made-up text, often a word from your dictionary.
 - **Pressing another key or clicking** while you hold a modifier hotkey cancels the recording, so the modifier's shortcuts keep working.
-- **With no text field focused**, such as on the desktop, Logos shows the dictation in a card instead of pasting it into nothing. Click the copy icon beside the text, and press Esc or click the X to dismiss the card.
+- **With something other than a text field focused**, such as a button, Logos shows the dictation in a card instead of pasting it into nothing. Click the copy icon beside the text, and press Esc or click the X to dismiss the card. When macOS can't tell Logos what has focus, Logos pastes. If the text goes nowhere, choose **Copy Last Dictation** from the menu bar icon.
 - **The menu bar icon** has **Open Logos…**, **Open History**, **Copy Last Dictation**, **Check for Updates…**, **Check for Updates Automatically**, and **Launch at Login**.
 - **Open Logos…** opens the Logos window, with tabs for **Config**, **Prompt**, **Dictionary**, and **History**. While it's open, Logos shows a Dock icon, which goes away when you close the window.
 - **Open History** opens the Logos window on its **History** tab, which lists your newest 500 dictations, newest first. Each shows what Logos pasted, the transcript before cleanup when cleanup changed it, and any warning. Click the copy icon to copy a dictation, or **Show in Finder** to find `history.jsonl` itself.
@@ -216,7 +216,7 @@ A key you leave empty falls back to the `<PROVIDER>_API_KEY` environment variabl
 | `providers` | empty | Extra providers, described below. |
 | `trailingSpace` | `true` | Add a space after each paste so dictations don't run together. |
 | `restoreClipboard` | `true` | Put your previous clipboard back after pasting, unless it came from another device through Universal Clipboard. |
-| `showWhenNoTextField` | `true` | Show a card to copy from when nothing focused takes text. |
+| `showWhenNoTextField` | `true` | Show a card to copy from when the focused element doesn't take text. |
 | `alwaysPasteApps` | empty | Bundle IDs of apps that always get a paste. |
 | `readCursorContext` | `true` | Send the text around the cursor, the field's placeholder, the window title, and a browser's page URL to the cleanup model. Password fields are never read, and speech models never see any of it. |
 | `useContacts` | `false` | Match each transcript against your contacts, and send the names of the people it mentions to the cleanup model. Never their email addresses. |

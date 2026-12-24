@@ -24,11 +24,6 @@ import Testing
         #expect(FocusedField.acceptsText(.element(role: "AXButton", selectionSettable: false, inEditableArea: false)) == false)
     }
 
-    // The desktop, or an app window with nothing focused.
-    @Test func noFocusDoesNotTakeText() {
-        #expect(FocusedField.acceptsText(.none) == false)
-    }
-
     // Catches showing a card, instead of pasting, whenever Accessibility can't
     // answer, which would break pasting into apps it doesn't understand.
     @Test func unknownFocusIsUndecided() {
@@ -38,7 +33,6 @@ import Testing
     // Catches a card's log line that drops one of the answers that decided it,
     // which would leave a wrong card impossible to trace.
     @Test func focusDescriptionNamesEveryAnswer() {
-        #expect(FocusedField.Focus.none.description == "no focused element")
         #expect(FocusedField.Focus.element(role: "AXButton", selectionSettable: false, inEditableArea: true).description
             == "role AXButton, selection settable false, in editable area true")
         #expect(FocusedField.Focus.element(role: nil, selectionSettable: true, inEditableArea: false).description

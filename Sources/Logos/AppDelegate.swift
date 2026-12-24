@@ -522,12 +522,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     /// True when the focused element can't take text, so pressing ⌘V would lose
     /// the dictation. Without Accessibility access Logos can't tell, and copies.
+    /// Each card logs what Accessibility reported, so a card shown over a real
+    /// text field can be traced to the answer that caused it.
     private func hasNowhereToPaste(_ config: Config) -> Bool {
         guard config.showWhenNoTextField, AXIsProcessTrusted() else { return false }
-        if let id = NSWorkspace.shared.frontmostApplication?.bundleIdentifier, config.alwaysPasteApps.contains(id) {
-            return false
-        }
-        return FocusedField.acceptsText(FocusedField.current()) == false
+        let id = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+        if let id, config.alwaysPasteApps.contains(id) { return false }
+        let focus = FocusedField.current()
+        guard FocusedField.acceptsText(focus) == false else { return false }
+        NSLog("Logos: showed a card instead of pasting into %@: %@", id ?? "an unknown app", focus.description)
+        return true
     }
 
     // MARK: Accessibility

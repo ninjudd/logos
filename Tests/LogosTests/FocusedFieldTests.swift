@@ -35,6 +35,16 @@ import Testing
         #expect(FocusedField.acceptsText(.unknown) == nil)
     }
 
+    // Catches a card's log line that drops one of the answers that decided it,
+    // which would leave a wrong card impossible to trace.
+    @Test func focusDescriptionNamesEveryAnswer() {
+        #expect(FocusedField.Focus.none.description == "no focused element")
+        #expect(FocusedField.Focus.element(role: "AXButton", selectionSettable: false, inEditableArea: true).description
+            == "role AXButton, selection settable false, in editable area true")
+        #expect(FocusedField.Focus.element(role: nil, selectionSettable: true, inEditableArea: false).description
+            == "role missing, selection settable true, in editable area false")
+    }
+
     @Test func cardIsOnByDefaultWithNoExceptions() throws {
         let config = try Config.decode(Data("{}".utf8))
         #expect(config.showWhenNoTextField)

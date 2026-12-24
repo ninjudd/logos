@@ -1,0 +1,97 @@
+{
+ "version": 1,
+ "name": "Paste on unknown focus",
+ "project": "",
+ "pr": {
+  "repo": "ninjudd/logos",
+  "number": 52,
+  "title": "Paste when Accessibility names no focused element, instead of showing a card",
+  "head": "0d8ef9348fa7d1c5f3d0c771bb40c5ed62094e25",
+  "headRef": "paste-when-focus-has-no-value",
+  "base": "eedffc4130771ff753d594bc41900b88f8e8258c",
+  "baseRef": "main"
+ },
+ "overview": {
+  "summary": [
+   "When you finish a dictation, Logos asks macOS Accessibility which element has keyboard focus. If that element can't take text, such as a button, Logos shows the dictation in a <b>card</b> you can copy from, instead of pressing ⌘V into nothing. If Accessibility can't tell, Logos pastes.",
+   "Until this change, Logos treated one Accessibility answer, <code>noValue</code> for the focused element, as proof that nothing had focus, and showed the card. Chrome and the Electron-based ChatGPT app can give that same answer while a text box has focus, so dictations into them sometimes landed in a card. This change treats <code>noValue</code> like any other answer that names no element: Logos can't tell, so it pastes.",
+   "The trade-off is deliberate. When an app really has nothing focused, Logos now presses ⌘V into nothing. The dictation is still in <b>Copy Last Dictation</b> on the menu bar icon, and the README says so."
+  ],
+  "cards": [
+   {
+    "id": "decision",
+    "title": "How Logos decides",
+    "html": "<div class=\"tblwrap\"><table class=\"tbl\"><thead><tr><th>Accessibility reports</th><th>Before</th><th>After</th></tr></thead><tbody><tr><td>A text role, a settable selection, or an editable ancestor</td><td>Paste</td><td class=\"r\">Paste</td></tr><tr><td>Another element, such as a button</td><td>Card</td><td class=\"r\">Card</td></tr><tr><td><code>noValue</code> for the focused element</td><td>Card</td><td class=\"r\">Paste</td></tr><tr><td>Any other error, or a value that isn't an element</td><td>Paste</td><td class=\"r\">Paste</td></tr></tbody></table></div>"
+   },
+   {
+    "id": "terms",
+    "title": "Terms",
+    "html": "<ul class=\"tight\"><li><b>Accessibility</b>: the macOS API, <code>AXUIElement</code>, that lets Logos ask another app what has focus.</li><li><b>Card</b>: the overlay that shows a dictation with a copy icon when Logos decides not to paste.</li><li><b><code>showWhenNoTextField</code></b>: the setting, on by default, that turns the card on.</li></ul>"
+   }
+  ]
+ },
+ "groups": [
+  {
+   "id": "focus",
+   "title": "The focus check",
+   "kicker": "Accessibility's \"no value\" answer now means \"can't tell\", which pastes.",
+   "intro": [
+    "<code>FocusedField.current()</code> reads the focused element and returns a <code>Focus</code>: an <code>element</code> with what Accessibility says about it, or <code>unknown</code>. <code>acceptsText</code> turns that into <code>true</code>, <code>false</code>, or <code>nil</code>, and the caller, <code>hasNowhereToPaste</code> in <code>AppDelegate.swift</code>, shows the card only on <code>false</code>.",
+    "The change removes the <code>none</code> case, the one other way to get <code>false</code>. Only an element Accessibility names, and that isn't text, shows the card now."
+   ],
+   "checks": [
+    {
+     "kind": "verify",
+     "text": "Nothing else refers to <code>FocusedField.Focus.none</code>. The other <code>.none</code> matches, in <code>AppDelegate.swift</code> and <code>HotkeyGesture.swift</code>, belong to other enums. Checked by searching the repository at the head."
+    }
+   ],
+   "files": [
+    {
+     "path": "Sources/Logos/FocusedField.swift",
+     "note": "Drops the <code>none</code> case and folds the <code>noValue</code> result into the one guard that returns <code>unknown</code>.",
+     "checks": [
+      {
+       "kind": "verify",
+       "line": 42,
+       "text": "Every Accessibility result other than <code>success</code> with an <code>AXUIElement</code> returns <code>unknown</code>, and <code>acceptsText(.unknown)</code> returns <code>nil</code>, so it pastes. Checked by reading the guard and <code>hasNowhereToPaste</code>."
+      }
+     ]
+    },
+    {
+     "path": "Tests/LogosTests/FocusedFieldTests.swift",
+     "note": "Removes the assertions about the removed case. <code>buttonDoesNotTakeText</code> and <code>unknownFocusIsUndecided</code> still cover both outcomes."
+    }
+   ]
+  },
+  {
+   "id": "docs",
+   "title": "Settings and documentation",
+   "kicker": "The card is described as appearing when the focused element doesn't take text.",
+   "intro": [
+    "The README, the website, and the <code>showWhenNoTextField</code> docstring used to say the card appears when nothing is focused. They now say it appears when something other than a text field has focus, and the README adds that Logos pastes when macOS can't tell what has focus."
+   ],
+   "checks": [],
+   "files": [
+    {
+     "path": "Sources/Logos/Config.swift",
+     "note": "Rewords the <code>showWhenNoTextField</code> docstring."
+    },
+    {
+     "path": "README.md",
+     "note": "Rewords the card bullet and the <code>showWhenNoTextField</code> table row.",
+     "checks": [
+      {
+       "kind": "verify",
+       "line": 146,
+       "text": "<b>Copy Last Dictation</b> holds a dictation that went to ⌘V: <code>lastText</code> is set before <code>hasNowhereToPaste</code> runs. Checked by reading <code>AppDelegate.swift</code>."
+      }
+     ]
+    },
+    {
+     "path": "web/index.html",
+     "note": "Rewords the \"Nothing lost\" feature to match the README."
+    }
+   ]
+  }
+ ]
+}
